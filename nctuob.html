@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NCTUOB 交大校友棒球隊｜數據統計</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            nctu: {
+              DEFAULT: '#4B2E83',
+              dark: '#351F61',
+              light: '#6A44B5',
+              soft: '#F3EFFB',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 自訂捲軸與黏性欄位陰影 */
+    .sticky-col-shadow {
+      box-shadow: 4px 0 8px -2px rgba(15, 23, 42, 0.08);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-nctu selection:text-white min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-gradient-to-r from-nctu-dark via-nctu to-nctu-light text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- 隊徽 SVG -->
+        <div class="w-11 h-11 rounded-xl bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M6.5 5.5c2.2 2.5 2.2 10.5 0 13" stroke-dasharray="2 2" />
+            <path d="M17.5 5.5c-2.2 2.5-2.2 10.5 0 13" stroke-dasharray="2 2" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-black tracking-tight">NCTUOB 交大校友棒球隊</h1>
+            <span class="hidden sm:inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400 text-slate-900">Stats Hub</span>
+          </div>
+          <p class="text-xs text-purple-200">大專校友棒球聯盟 CABL｜聯賽數據資料庫</p>
+        </div>
+      </div>
+
+      <!-- 資料來源狀態與設定按鈕 -->
+      <div class="flex items-center gap-2">
+        <div id="connectionBadge" class="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-white/10 border border-white/20">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="statusText">連線讀取中...</span>
+        </div>
+        <button onclick="openSettingsModal()" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition text-white flex items-center gap-1.5 text-xs font-semibold" title="資料來源設定">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="hidden md:inline">資料來源</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 主功能分頁切換列 -->
+    <div class="bg-nctu-dark/60 border-t border-white/10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto no-scrollbar gap-1 sm:gap-2 py-1.5">
+        <div class="px-4 py-1.5 rounded-lg text-sm font-bold bg-white text-nctu shadow-sm">
+          📊 隊內完整數據查詢與排行榜
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 提示橫幅（若處於離線展示模式時顯示權限設定說明） -->
+  <div id="demoAlertBanner" class="hidden bg-amber-50 border-b border-amber-200 text-amber-900">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+      <div class="flex items-start sm:items-center gap-2">
+        <span class="text-base">💡</span>
+        <span>目前顯示為<strong>範例展示資料</strong>（因瀏覽器安全限制或試算表尚未開啟公開檢視）。若要即時讀取真實資料，請至 Google 試算表右上角點擊「共用」➔ 設為<strong>「知道連結的任何人皆可檢視」</strong>，並點擊重新整理。</span>
+      </div>
+      <button onclick="loadLiveSheetData()" class="shrink-0 px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition self-start sm:self-auto">
+        重新連線試算表
+      </button>
+    </div>
+  </div>
+
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- =================================================================== -->
+    <!-- 數據查詢與排行榜 (Stats & Leaderboard)                                -->
+    <!-- =================================================================== -->
+    <section id="view-stats" class="space-y-6">
+
+      <!-- 類別切換與搜尋控制列 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <!-- 資料表工作表切換 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">數據類別：</span>
+          <button onclick="switchDataCategory('batting')" id="catBtn-batting" class="cat-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-nctu text-white shadow-sm transition">
+            🏏 打擊排行榜 
+          </button>
+          <button onclick="switchDataCategory('pitching')" id="catBtn-pitching" class="cat-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            🔥 投球排行榜 
+          </button>
+        </div>
+
+        <!-- 搜尋與達標篩選 -->
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-100 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-200/70 transition">
+            <input type="checkbox" id="qualifiedOnlyToggle" onchange="renderStatsTable()" class="rounded text-nctu focus:ring-nctu w-4 h-4" />
+            <span>僅顯示達標球員 (PA≥20 / IP≥10)</span>
+          </label>
+
+          <div class="relative flex-1 sm:w-64">
+            <input type="text" id="playerSearchInput" oninput="renderStatsTable()" placeholder="搜尋背號或球員姓名 (如: 37, 謝旻翰)..." class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-nctu focus:bg-white transition" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- 團隊核心指標亮點卡片 -->
+      <div id="leadersHighlightGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 由 JS 動態生成前三名排行榜卡片 -->
+      </div>
+
+      <!-- 數據主表格容器 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+          <div class="flex items-center gap-2">
+            <h2 id="tableTitle" class="font-bold text-slate-800 text-base">隊內完整數據總覽</h2>
+            <span id="playerCountBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-nctu-soft text-nctu">0 位球員</span>
+          </div>
+          <p class="text-xs text-slate-500">💡 點擊表頭欄位可切換高低排序；點擊球員列可查看個人戰力卡</p>
+        </div>
+
+        <div class="overflow-x-auto relative">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead id="statsTableHead" class="bg-slate-100/90 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+              <!-- JS 動態生成表頭 -->
+            </thead>
+            <tbody id="statsTableBody" class="divide-y divide-slate-100">
+              <!-- JS 動態生成數據列 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 頁尾 -->
+  <footer class="bg-white border-t border-slate-200 mt-12 py-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-nctu">NCTUOB 交大校友棒球隊</span>
+        <span>•</span>
+        <span>資料直連 Google 試算表 (OB 統計)</span>
+      </div>
+      <div id="lastUpdatedFooter">最後同步時間：--</div>
+    </div>
+  </footer>
+
+  <!-- =================================================================== -->
+  <!-- 球員個人戰力卡彈窗 (Player Profile Modal)                             -->
+  <!-- =================================================================== -->
+  <div id="playerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="closePlayerModal(event)">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-100 transform transition-all" onclick="event.stopPropagation()">
+      <div class="bg-gradient-to-br from-nctu-dark via-nctu to-nctu-light p-6 text-white relative">
+        <button onclick="closePlayerModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/15 hover:bg-white/30 flex items-center justify-center text-white transition">✕</button>
+        <div class="flex items-center gap-4">
+          <div id="modalJerseyBadge" class="w-16 h-16 rounded-2xl bg-white text-nctu font-black text-2xl flex items-center justify-center shadow-md shrink-0">
+            #37
+          </div>
+          <div>
+            <span id="modalPosTag" class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 mb-1">主力先發</span>
+            <h3 id="modalPlayerName" class="text-2xl font-black tracking-tight">球員姓名</h3>
+            <p id="modalSubInfo" class="text-xs text-purple-200 mt-0.5">NCTUOB 交大校友棒球隊</p>
+          </div>
+        </div>
+      </div>
+      <div id="modalStatsBody" class="p-6 space-y-4">
+        <!-- JS 動態填入該球員各項數據與進度條 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- 資料來源與試算表設定彈窗 (Settings Modal)                             -->
+  <!-- =================================================================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeSettingsModal(event)">
+    <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-100" onclick="event.stopPropagation()">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="font-bold text-base">⚙️ Google 試算表資料來源設定</h3>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div class="p-6 space-y-4 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Google 試算表 ID (Spreadsheet ID)</label>
+          <input type="text" id="inputSheetId" value="1Z1zCZ--8l6APwtH2gJLBMjcEZcPu1BFTsIpxevEyhaA" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-xs bg-slate-50" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">預設主工作表 GID</label>
+            <input type="text" id="inputDefaultGid" value="741514291" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-xs bg-slate-50" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">或指定工作表名稱 (選填)</label>
+            <input type="text" id="inputSheetName" placeholder="例如: Batting 或 Pitching" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-slate-50" />
+          </div>
+        </div>
+        <div class="bg-purple-50 border border-purple-100 rounded-xl p-3.5 text-xs text-slate-700 space-y-1.5">
+          <p class="font-bold text-nctu">📌 如何確保網頁能 100% 讀取您的 Google 試算表？</p>
+          <ol class="list-decimal list-inside space-y-1 text-slate-600">
+            <li>打開您的 Google 試算表（OB 統計）。</li>
+            <li>點擊右上角綠色 <strong>「共用」</strong> 按鈕。</li>
+            <li>將一般存取權改為 <strong>「知道連結的任何人」</strong>（權限：檢視者）。</li>
+            <li>按下方的「儲存並重新載入資料」即可即時同步！</li>
+          </ol>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">取消</button>
+          <button onclick="applySettingsAndReload()" class="px-5 py-2 rounded-xl text-xs font-bold bg-nctu hover:bg-nctu-dark text-white shadow-sm">儲存並重新載入資料</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 核心應用程式邏輯 -->
+  <script>
+    // =========================================================================
+    // 1. 全域狀態與預設範例資料 (當試算表未公開時的優雅降級備援)
+    // =========================================================================
+    const MAX_ALLOWED_COLS = 48; // 限制僅讀取 A 欄 ~ AV 欄 (index 0 ~ 47)
+
+    const APP_CONFIG = {
+      sheetId: '1Z1zCZ--8l6APwtH2gJLBMjcEZcPu1BFTsIpxevEyhaA',
+      defaultGid: '741514291',
+      customSheetName: '',
+      currentCategory: 'batting', // 'batting' | 'pitching'
+      sortCol: null,
+      sortAsc: false,
+      isLive: false,
+      liveRows: [],
+      liveHeaders: [],
+      liveColDefs: [], // 儲存包含欄位原始索引的完整定義，區分同名的 D欄(PA) 與 AH欄(PA)
+      teamTotalRow: null, // 獨立存放第 96 列整隊合計數據
+    };
+
+    // 內建範例資料（還原 OB 統計工作表結構：含隊內OPS+與整隊合計列）
+    const DEMO_BATTING = [
+      { 背號: '37', 球員: '謝旻翰', 守位: 'SS/2B', 出賽: 14, 打席: 48, 打數: 41, 安打: 17, 二安: 4, 三安: 1, 全壘打: 1, 打點: 12, 四死: 6, 三振: 5, 打擊率: 0.415, 上壘率: 0.489, 長打率: 0.634, OPS: 1.123, '隊內OPS+': 148.6 },
+      { 背號: '19', 球員: '黃國瑋', 守位: 'CF/LF', 出賽: 15, 打席: 52, 打數: 45, 安打: 18, 二安: 5, 三安: 0, 全壘打: 2, 打點: 16, 四死: 7, 三振: 6, 打擊率: 0.400, 上壘率: 0.481, 長打率: 0.644, OPS: 1.125, '隊內OPS+': 149.2 },
+      { 背號: '10', 球員: '陳冠宇', 守位: '1B/P', 出賽: 13, 打席: 44, 打數: 39, 安打: 15, 二安: 3, 三安: 0, 全壘打: 1, 打點: 14, 四死: 5, 三振: 4, 打擊率: 0.385, 上壘率: 0.455, 長打率: 0.538, OPS: 0.993, '隊內OPS+': 126.8 },
+      { 背號: '24', 球員: '林哲瑄', 守位: '3B/SS', 出賽: 12, 打席: 40, 打數: 35, 安打: 13, 二安: 3, 三安: 1, 全壘打: 0, 打點: 9, 四死: 5, 三振: 7, 打擊率: 0.371, 上壘率: 0.450, 長打率: 0.514, OPS: 0.964, '隊內OPS+': 121.5 },
+      { 背號: '8', 球員: '張志豪', 守位: 'RF/CF', 出賽: 14, 打席: 46, 打數: 42, 安打: 15, 二安: 4, 三安: 1, 全壘打: 1, 打點: 13, 四死: 4, 三振: 9, 打擊率: 0.357, 上壘率: 0.413, 長打率: 0.571, OPS: 0.984, '隊內OPS+': 124.0 },
+      { 背號: '2', 球員: '王威晨', 守位: 'C/1B', 出賽: 11, 打席: 36, 打數: 31, 安打: 11, 二安: 2, 三安: 0, 全壘打: 0, 打點: 7, 四死: 5, 三振: 3, 打擊率: 0.355, 上壘率: 0.444, 長打率: 0.419, OPS: 0.863, '隊內OPS+': 104.3 },
+      { 背號: '51', 球員: '李宗賢', 守位: '2B/3B', 出賽: 13, 打席: 42, 打數: 37, 安打: 12, 二安: 2, 三安: 0, 全壘打: 0, 打點: 8, 四死: 5, 三振: 6, 打擊率: 0.324, 上壘率: 0.405, 長打率: 0.378, OPS: 0.783, '隊內OPS+': 90.7 },
+      { 背號: '99', 球員: '周思齊', 守位: 'DH/LF', 出賽: 9, 打席: 28, 打數: 24, 安打: 8, 二安: 2, 三安: 0, 全壘打: 1, 打點: 9, 四死: 4, 三振: 4, 打擊率: 0.333, 上壘率: 0.429, 長打率: 0.542, OPS: 0.971, '隊內OPS+': 122.4 },
+      { 背號: '15', 球員: '劉基鴻', 守位: 'LF/RF', 出賽: 5, 打席: 12, 打數: 10, 安打: 4, 二安: 1, 三安: 0, 全壘打: 0, 打點: 3, 四死: 2, 三振: 2, 打擊率: 0.400, 上壘率: 0.500, 長打率: 0.500, OPS: 1.000, '隊內OPS+': 128.0 },
+    ];
+
+    const DEMO_TEAM_TOTAL = {
+      背號: '合計', 球員: '整隊合計', 守位: '-', 出賽: 15, 打席: 348, 打數: 304, 安打: 113, 二安: 26, 三安: 3, 全壘打: 6, 打點: 91, 四死: 43, 三振: 46, 打擊率: 0.372, 上壘率: 0.451, 長打率: 0.536, OPS: 0.987, '隊內OPS+': 100.0
+    };
+
+    const DEMO_PITCHING = [
+      { 背號: '18', 球員: '徐若熙', 出賽: 8, 先發: 6, 勝: 4, 敗: 1, 救援: 1, 局數: 32.0, 被安打: 24, 失分: 9, 責失: 7, 四死: 8, 三振: 34, 防禦率: 1.53, WHIP: 1.00 },
+      { 背號: '10', 球員: '陳冠宇', 出賽: 7, 先發: 5, 勝: 3, 敗: 1, 救援: 0, 局數: 26.2, 被安打: 23, 失分: 10, 責失: 8, 四死: 7, 三振: 25, 防禦率: 2.10, WHIP: 1.13 },
+      { 背號: '45', 球員: '古林睿煬', 出賽: 6, 先發: 4, 勝: 3, 敗: 0, 救援: 1, 局數: 21.0, 被安打: 18, 失分: 8, 責失: 7, 四死: 9, 三振: 22, 防禦率: 2.33, WHIP: 1.29 },
+      { 背號: '71', 球員: '江少慶', 出賽: 5, 先發: 2, 勝: 1, 敗: 1, 救援: 2, 局數: 14.0, 被安打: 15, 失分: 7, 責失: 6, 四死: 5, 三振: 11, 防禦率: 3.00, WHIP: 1.43 },
+      { 背號: '29', 球員: '陳仕朋', 出賽: 3, 先發: 0, 勝: 1, 敗: 0, 救援: 0, 局數: 4.2, 被安打: 5, 失分: 3, 責失: 2, 四死: 2, 三振: 4, 防禦率: 3.00, WHIP: 1.50 },
+    ];
+
+    // =========================================================================
+    // 2. 連線讀取 Google 試算表 (Google Visualization API)
+    // =========================================================================
+    async function loadLiveSheetData() {
+      updateConnectionStatus('loading', '正在同步 Google 試算表...');
+      // 透過 range=A1:AV200 與前端雙重截斷，確保只取 A 欄到 AV 欄（共 48 欄）
+      const baseUrl = `https://docs.google.com/spreadsheets/d/${APP_CONFIG.sheetId}/gviz/tq?tqx=out:json&range=A1:AV200`;
+      let targetUrl = `${baseUrl}&gid=${APP_CONFIG.defaultGid}`;
+
+      if (APP_CONFIG.customSheetName.trim() !== '') {
+        targetUrl = `${baseUrl}&sheet=${encodeURIComponent(APP_CONFIG.customSheetName.trim())}`;
+      }
+
+      try {
+        const response = await fetch(targetUrl);
+        if (!response.ok) throw new Error('HTTP status ' + response.status);
+        const rawText = await response.text();
+
+        // 解析 Google Visualization 回傳的 JSONP 包裝字串
+        const jsonMatch = rawText.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
+        if (!jsonMatch || !jsonMatch[1]) throw new Error('非預期的回傳格式（可能未開啟公開權限）');
+
+        const parsed = JSON.parse(jsonMatch[1]);
+        if (parsed.status === 'error') {
+          throw new Error(parsed.errors?.[0]?.detailed_message || '試算表查詢錯誤');
+        }
+
+        const table = parsed.table;
+        // 嚴格限制只取前 48 欄 (A 欄 ~ AV 欄，index 0 ~ 47)
+        const limitedCols = table.cols.slice(0, MAX_ALLOWED_COLS);
+        const headers = limitedCols.map((col, idx) => (col.label || col.id || `欄位${idx + 1}`).trim());
+        const colDefs = limitedCols.map((col, idx) => ({
+          index: idx,
+          key: `_col_${idx}`,
+          label: (col.label || col.id || `欄位${idx + 1}`).trim(),
+        }));
+        const rows = [];
+        let extractedTeamTotal = null;
+
+        // 判斷 gviz 是否已將第一列當作標題列（影響試算表實際列號對應）
+        const hasColLabels = limitedCols.some(col => col.label && col.label.trim() !== '');
+
+        for (let r = 0; r < table.rows.length; r++) {
+          const cells = (table.rows[r].c || []).slice(0, MAX_ALLOWED_COLS);
+          const rowObj = {};
+          let hasContent = false;
+
+          colDefs.forEach((def, cIdx) => {
+            const cell = cells[cIdx];
+            let val = '';
+            if (cell) {
+              if (cell.v !== null && cell.v !== undefined) {
+                val = cell.v;
+                hasContent = true;
+              } else if (cell.f) {
+                val = cell.f;
+                hasContent = true;
+              }
+            }
+            // 以唯一欄位索引鍵值儲存，徹底避免 D欄(index 3) 與 AH欄(index 33) 同名互相覆蓋
+            rowObj[def.key] = val;
+          });
+
+          if (!hasContent) continue;
+
+          // 計算該列在 Google 試算表中的實際列號（第 1 列為標題時，r=0 對應第 2 列，r=94 對應第 96 列）
+          const sheetRowNumber = hasColLabels ? r + 2 : r + 1;
+          const rowSummaryText = [rowObj._col_0, rowObj._col_1, rowObj._col_2, rowObj._col_3].join(' ');
+
+          // 精準鎖定試算表第 96 列，或標註為「整隊合計 / 合計 / 總計」的匯總列
+          if (
+            sheetRowNumber === 96 ||
+            rowSummaryText.includes('整隊合計') ||
+            rowSummaryText.includes('全隊合計') ||
+            rowSummaryText.includes('總計') ||
+            rowSummaryText.trim() === '合計'
+          ) {
+            extractedTeamTotal = rowObj;
+            continue; // 獨立抽離，絕對不放入一般球員陣列參與排序
+          }
+
+          rows.push(rowObj);
+        }
+
+        if (rows.length === 0) throw new Error('工作表內尚無有效資料列');
+
+        APP_CONFIG.isLive = true;
+        APP_CONFIG.liveHeaders = headers;
+        APP_CONFIG.liveColDefs = colDefs;
+        APP_CONFIG.liveRows = rows;
+        APP_CONFIG.teamTotalRow = extractedTeamTotal;
+        APP_CONFIG.currentCategory = 'batting';
+
+        document.getElementById('demoAlertBanner').classList.add('hidden');
+        updateConnectionStatus('live', `即時連線成功 (${rows.length} 位球員)`);
+        updateTimestamp();
+        switchDataCategory('batting');
+      } catch (err) {
+        console.warn('試算表即時讀取失敗，自動切換為內建範例資料模式：', err.message);
+        APP_CONFIG.isLive = false;
+        APP_CONFIG.teamTotalRow = DEMO_TEAM_TOTAL;
+        APP_CONFIG.currentCategory = 'batting';
+        document.getElementById('demoAlertBanner').classList.remove('hidden');
+        updateConnectionStatus('demo', '範例展示模式');
+        updateTimestamp();
+        switchDataCategory('batting');
+      }
+    }
+
+    function updateConnectionStatus(state, text) {
+      const dot = document.getElementById('statusDot');
+      const label = document.getElementById('statusText');
+      label.textContent = text;
+      dot.className = 'w-2 h-2 rounded-full ';
+      if (state === 'live') {
+        dot.className += 'bg-emerald-400';
+      } else if (state === 'loading') {
+        dot.className += 'bg-amber-300 animate-ping';
+      } else {
+        dot.className += 'bg-amber-400';
+      }
+    }
+
+    function updateTimestamp() {
+      const now = new Date();
+      const formatted = now.toLocaleString('zh-TW', { hour12: false });
+      document.getElementById('lastUpdatedFooter').textContent = `最後同步時間：${formatted}`;
+    }
+
+    // =========================================================================
+    // 3. 數據類別切換控制 (C~Y欄打擊 / AA~AT欄投球 / A~AV總表)
+    // =========================================================================
+    function switchDataCategory(cat) {
+      APP_CONFIG.currentCategory = cat;
+      APP_CONFIG.sortCol = null;
+
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.classList.remove('bg-nctu', 'text-white', 'shadow-sm');
+        btn.classList.add('bg-slate-100', 'text-slate-700');
+      });
+      const activeCatBtn = document.getElementById(`catBtn-${cat}`);
+      if (activeCatBtn) {
+        activeCatBtn.classList.remove('bg-slate-100', 'text-slate-700');
+        activeCatBtn.classList.add('bg-nctu', 'text-white', 'shadow-sm');
+      }
+
+      renderStatsSection();
+    }
+
+    // =========================================================================
+    // 4. 數據表格與排行榜渲染邏輯
+    // =========================================================================
+    function getActiveDataset() {
+      if (APP_CONFIG.isLive && APP_CONFIG.liveRows.length > 0) {
+        const allCols = APP_CONFIG.liveColDefs;
+        // 保留前 2 欄球員識別資訊 (A~B欄: 背號/姓名)，並依據類別切割指定欄位區間
+        const identityCols = allCols.slice(0, 2);
+        let selectedCols = [];
+        let title = '';
+
+        if (APP_CONFIG.currentCategory === 'pitching') {
+          // AA~AT 欄對應 0-based index 26 ~ 45 (其中 AH 欄為 index 33，即投手面對打者 PA 數)
+          const pitchingSlice = allCols.slice(26, 46);
+          selectedCols = [...identityCols, ...pitchingSlice];
+          title = `投球排行榜`;
+        } else {
+          // 預設打擊排行榜：C~Y 欄對應 0-based index 2 ~ 24 (其中 D 欄為 index 3，即打者 PA 數)
+          const battingSlice = allCols.slice(2, 25);
+          selectedCols = [...identityCols, ...battingSlice];
+          title = `打擊排行榜`;
+        }
+
+        // 過濾在該類別下有效出賽/有數據的球員（例如切換到投球榜時，過濾完全無投球局數的野手）
+        let filteredByCategory = APP_CONFIG.liveRows;
+        if (APP_CONFIG.currentCategory === 'pitching') {
+          const ipColObj = selectedCols.find(c => c.label.includes('局數') || c.label.toUpperCase().includes('IP'));
+          if (ipColObj) {
+            const pitchers = APP_CONFIG.liveRows.filter(r => r[ipColObj.key] !== '' && r[ipColObj.key] !== null && Number(r[ipColObj.key]) > 0);
+            if (pitchers.length > 0) filteredByCategory = pitchers;
+          }
+        }
+
+        return {
+          cols: selectedCols,
+          rows: filteredByCategory,
+          totalRow: APP_CONFIG.teamTotalRow,
+          title: title,
+        };
+      }
+
+      if (APP_CONFIG.currentCategory === 'pitching') {
+        const demoCols = Object.keys(DEMO_PITCHING[0]).slice(0, MAX_ALLOWED_COLS).map((k, idx) => ({
+          index: idx,
+          key: k,
+          label: k,
+        }));
+        return {
+          cols: demoCols,
+          rows: DEMO_PITCHING,
+          totalRow: null,
+          title: '投球數據排行榜 (AA~AT欄｜範例資料)',
+        };
+      }
+      const demoBattingCols = Object.keys(DEMO_BATTING[0]).slice(0, MAX_ALLOWED_COLS).map((k, idx) => ({
+        index: idx,
+        key: k,
+        label: k,
+      }));
+      return {
+        cols: demoBattingCols,
+        rows: DEMO_BATTING,
+        totalRow: DEMO_TEAM_TOTAL,
+        title: '打擊數據排行榜 (C~Y欄｜範例資料)',
+      };
+    }
+
+    function renderStatsSection() {
+      renderLeadersCards();
+      renderStatsTable();
+    }
+
+    function renderLeadersCards() {
+      const { cols, rows } = getActiveDataset();
+      const container = document.getElementById('leadersHighlightGrid');
+
+      // 自動尋找對應欄位定義物件（Live 模式下精準區分 D欄 index 3 與 AH欄 index 33）
+      const avgCol = cols.find(c => c.label.includes('打擊率') || c.label.toUpperCase() === 'AVG');
+      const batterPaCol = APP_CONFIG.isLive
+        ? cols.find(c => c.index === 3) || cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA')
+        : cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA');
+      const opsCol = cols.find(c => c.label.toUpperCase() === 'OPS');
+      const ipCol = cols.find(c => c.label.includes('局數') || c.label.toUpperCase() === 'IP');
+      const whipCol = cols.find(c => c.label.toUpperCase() === 'WHIP');
+
+      let candidateMetrics = [];
+
+      if (APP_CONFIG.currentCategory === 'pitching') {
+        // 投球排行榜追蹤：投球局數 (IP) 與 WHIP 排名
+        if (ipCol) candidateMetrics.push({ label: `投球局數王 (${ipCol.label})`, colObj: ipCol, asc: false, icon: '⏱️', fmt: v => `${Number(v).toFixed(1)} 局` });
+        if (whipCol) candidateMetrics.push({ label: `每局被上壘率王 (${whipCol.label})`, colObj: whipCol, asc: true, icon: '🎯', fmt: v => Number(v).toFixed(2) });
+      } else {
+        // 打擊排行榜追蹤：打擊率 (AVG)、D欄打者打席數 (PA)、OPS 排名
+        if (avgCol) candidateMetrics.push({ label: `打擊率王 (${avgCol.label})`, colObj: avgCol, asc: false, icon: '👑', fmt: v => Number(v).toFixed(3).replace(/^0/, '') });
+        if (batterPaCol) candidateMetrics.push({ label: `打席數王 (${batterPaCol.label})`, colObj: batterPaCol, asc: false, icon: '🏏', fmt: v => `${v} PA` });
+        if (opsCol) candidateMetrics.push({ label: `攻擊指數王 (${opsCol.label})`, colObj: opsCol, asc: false, icon: '🚀', fmt: v => Number(v).toFixed(3) });
+      }
+
+      const nameCol = cols.find(c => c.label.includes('球員') || c.label.includes('姓名') || c.label.includes('Name')) || cols[1] || cols[0];
+      const jerseyCol = cols.find(c => c.label.includes('背號') || c.label.includes('#'));
+
+      const cardsHtml = candidateMetrics
+        .map(m => {
+          if (!m.colObj) return '';
+          const key = m.colObj.key;
+          const valid = rows.filter(r => r[key] !== '' && r[key] !== null && !isNaN(Number(r[key])));
+          // 過濾掉局數或打席為 0 的無效數據（特別是 WHIP 由低至高排序時避免 0.00 排第一）
+          const activeValid = valid.filter(r => {
+            if (whipCol && key === whipCol.key && ipCol && Number(r[ipCol.key]) <= 0) return false;
+            if (ipCol && key === ipCol.key && Number(r[ipCol.key]) <= 0) return false;
+            if (batterPaCol && key === batterPaCol.key && Number(r[batterPaCol.key]) <= 0) return false;
+            return true;
+          });
+          const targetList = activeValid.length > 0 ? activeValid : valid;
+          targetList.sort((a, b) => (m.asc ? Number(a[key]) - Number(b[key]) : Number(b[key]) - Number(a[key])));
+          const top3 = targetList.slice(0, 3);
+          if (top3.length === 0) return '';
+
+          const first = top3[0];
+          const firstJersey = jerseyCol && first[jerseyCol.key] ? `#${first[jerseyCol.key]} ` : '';
+
+          return `
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col justify-between hover:border-nctu/40 transition">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-extrabold text-nctu uppercase tracking-wider">${m.icon} ${m.label}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">TOP 1</span>
+              </div>
+              <div class="flex items-baseline justify-between border-b border-slate-100 pb-3 mb-2.5">
+                <div class="font-black text-lg text-slate-900">${firstJersey}${first[nameCol.key] || '--'}</div>
+                <div class="text-2xl font-black text-nctu">${m.fmt(first[key])}</div>
+              </div>
+              <div class="space-y-1.5 text-xs">
+                ${top3
+                  .slice(1)
+                  .map((p, idx) => {
+                    const jStr = jerseyCol && p[jerseyCol.key] ? `#${p[jerseyCol.key]} ` : '';
+                    return `
+                      <div class="flex items-center justify-between text-slate-600">
+                        <span><strong class="text-slate-400 mr-1">${idx + 2}.</strong>${jStr}${p[nameCol.key]}</span>
+                        <span class="font-bold text-slate-800">${m.fmt(p[key])}</span>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `;
+        })
+        .filter(Boolean);
+
+      // 動態調整網格欄數（2、3 或 4 欄）
+      container.className = `grid grid-cols-1 sm:grid-cols-2 ${cardsHtml.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`;
+      container.innerHTML = cardsHtml.join('');
+    }
+
+    function renderStatsTable() {
+      const { cols, rows, totalRow, title } = getActiveDataset();
+      document.getElementById('tableTitle').textContent = title;
+
+      const keyword = document.getElementById('playerSearchInput').value.trim().toLowerCase();
+      const qualifiedOnly = document.getElementById('qualifiedOnlyToggle').checked;
+
+      // 精準尋找達標判斷欄位（打擊用 D欄 index 3 的打者 PA；投球用局數 IP）
+      const batterPaCol = APP_CONFIG.isLive
+        ? cols.find(c => c.index === 3) || cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA')
+        : cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA');
+      const ipCol = cols.find(c => c.label.includes('局數') || c.label.toUpperCase() === 'IP');
+
+      // 過濾邏輯（僅針對一般球員，totalRow 第 96 列獨立在外）
+      let filtered = rows.filter(row => {
+        if (keyword) {
+          const rowText = cols.map(c => row[c.key]).join(' ').toLowerCase();
+          if (!rowText.includes(keyword)) return false;
+        }
+        if (qualifiedOnly) {
+          if (APP_CONFIG.currentCategory === 'batting' && batterPaCol) {
+            const pa = Number(row[batterPaCol.key] ?? -1);
+            if (pa >= 0 && pa < 20) return false;
+          }
+          if (APP_CONFIG.currentCategory === 'pitching' && ipCol) {
+            const ip = Number(row[ipCol.key] ?? -1);
+            if (ip >= 0 && ip < 10) return false;
+          }
+        }
+        return true;
+      });
+
+      // 排序邏輯（僅排序球員陣列，第 96 列整隊合計完全不參與排序）
+      const sortColObj = APP_CONFIG.sortCol ? cols.find(c => c.key === APP_CONFIG.sortCol) : null;
+      if (sortColObj) {
+        const colKey = sortColObj.key;
+        filtered.sort((a, b) => {
+          const valA = a[colKey];
+          const valB = b[colKey];
+          const numA = Number(valA);
+          const numB = Number(valB);
+          if (!isNaN(numA) && !isNaN(numB) && valA !== '' && valB !== '') {
+            return APP_CONFIG.sortAsc ? numA - numB : numB - numA;
+          }
+          return APP_CONFIG.sortAsc
+            ? String(valA).localeCompare(String(valB), 'zh-Hant')
+            : String(valB).localeCompare(String(valA), 'zh-Hant');
+        });
+      }
+
+      document.getElementById('playerCountBadge').textContent = `${filtered.length} 位球員`;
+
+      // 渲染表頭
+      const thead = document.getElementById('statsTableHead');
+      thead.innerHTML = `
+        <tr>
+          ${cols
+            .map((c, idx) => {
+              const isSorted = APP_CONFIG.sortCol === c.key;
+              const sortIcon = isSorted ? (APP_CONFIG.sortAsc ? ' ▲' : ' ▼') : '';
+              const stickyClass = idx === 0 ? 'sticky left-0 z-20 bg-slate-100 sticky-col-shadow' : '';
+              // 在 live 模式下為 D欄(index 3) 與 AH欄(index 33) 加上清楚的語意提示標籤
+              let displayHeader = c.label;
+              if (APP_CONFIG.isLive && c.index === 3 && c.label.toUpperCase() === 'PA') {
+                displayHeader = 'PA (打席)';
+              } else if (APP_CONFIG.isLive && c.index === 33 && c.label.toUpperCase() === 'PA') {
+                displayHeader = 'PA (面對打席)';
+              }
+              return `
+                <th onclick="toggleSort('${c.key.replace(/'/g, "\\'")}', '${c.label.replace(/'/g, "\\'")}')" class="px-3.5 py-3 font-extrabold cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap select-none ${stickyClass} ${isSorted ? 'text-nctu' : ''}">
+                  ${displayHeader}<span class="text-[10px]">${sortIcon}</span>
+                </th>
+              `;
+            })
+            .join('')}
+        </tr>
+      `;
+
+      // 渲染表身
+      const tbody = document.getElementById('statsTableBody');
+      if (filtered.length === 0 && !totalRow) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="${cols.length}" class="px-6 py-12 text-center text-slate-400">
+              找不到符合條件的球員數據，請嘗試清除搜尋關鍵字或取消「僅顯示達標球員」。
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      const playerRowsHtml = filtered
+        .map(row => {
+          const encodedRow = encodeURIComponent(JSON.stringify(row));
+          return `
+            <tr onclick="openPlayerModal('${encodedRow}')" class="hover:bg-purple-50/70 cursor-pointer transition group">
+              ${cols
+                .map((c, cIdx) => {
+                  const rawVal = row[c.key];
+                  const formatted = formatCellDisplay(c.label, rawVal);
+                  const stickyClass = cIdx === 0 ? 'sticky left-0 z-10 bg-white group-hover:bg-purple-50 font-bold text-slate-900 sticky-col-shadow' : '';
+                  const isKeyMetric = ['打擊率', 'AVG', 'OPS', 'PA', '打席', '局數', 'IP', 'WHIP'].includes(c.label.trim().toUpperCase()) || c.label.toUpperCase().includes('OPS+');
+                  const highlightClass = isKeyMetric ? 'font-extrabold text-nctu' : 'text-slate-700';
+                  return `<td class="px-3.5 py-3 whitespace-nowrap ${stickyClass} ${highlightClass}">${formatted}</td>`;
+                })
+                .join('')}
+            </tr>
+          `;
+        })
+        .join('');
+
+      // 渲染獨立固定於表格底部的「第 96 列整隊合計」彙總列（不參與排序）
+      let teamTotalHtml = '';
+      if (totalRow) {
+        teamTotalHtml = `
+          <tr class="bg-nctu-soft/90 border-t-2 border-nctu font-extrabold text-slate-900">
+            ${cols
+              .map((c, cIdx) => {
+                const rawVal = totalRow[c.key];
+                const formatted = cIdx === 0 && (rawVal === '' || rawVal === null || rawVal === undefined)
+                  ? '<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-nctu text-white text-xs font-black">整隊合計</span>'
+                  : formatCellDisplay(c.label, rawVal, true);
+                const stickyClass = cIdx === 0 ? 'sticky left-0 z-10 bg-purple-100 text-nctu font-black sticky-col-shadow' : '';
+                return `<td class="px-3.5 py-3.5 whitespace-nowrap ${stickyClass}">${formatted}</td>`;
+              })
+              .join('')}
+          </tr>
+        `;
+      }
+
+      tbody.innerHTML = playerRowsHtml + teamTotalHtml;
+    }
+
+    function formatCellDisplay(header, val, isTotalRow = false) {
+      if (val === null || val === undefined || val === '') return '<span class="text-slate-300">-</span>';
+      const cleanHeader = header.trim().toUpperCase();
+      const numVal = Number(val);
+
+      if (!isNaN(numVal) && String(val).trim() !== '') {
+        // 隊內 OPS+ 統一顯示至小數點後第一位
+        if (cleanHeader.includes('OPS+')) {
+          return numVal.toFixed(1);
+        }
+        if (['打擊率', 'AVG', '上壘率', 'OBP', '長打率', 'SLG', 'OPS'].includes(header.trim())) {
+          return numVal.toFixed(3);
+        }
+        if (['防禦率', 'ERA', 'WHIP'].includes(cleanHeader)) {
+          return numVal.toFixed(2);
+        }
+      }
+      if (header.includes('背號')) {
+        if (isTotalRow) {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-nctu text-white text-xs font-black">${val}</span>`;
+        }
+        return `<span class="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono text-xs font-bold">#${val}</span>`;
+      }
+      return val;
+    }
+
+    function toggleSort(colKey, colLabel) {
+      if (APP_CONFIG.sortCol === colKey) {
+        APP_CONFIG.sortAsc = !APP_CONFIG.sortAsc;
+      } else {
+        APP_CONFIG.sortCol = colKey;
+        // 防禦率、WHIP 與背號預設由低到高，其餘數據由高到低
+        const targetLabel = (colLabel || colKey).trim().toUpperCase();
+        APP_CONFIG.sortAsc = ['防禦率', 'ERA', 'WHIP', '背號'].includes(targetLabel);
+      }
+      renderStatsTable();
+    }
+
+    // =========================================================================
+    // 5. 球員戰力卡與設定彈窗控制
+    // =========================================================================
+    function openPlayerModal(encodedRow) {
+      const row = JSON.parse(decodeURIComponent(encodedRow));
+      const { cols } = getActiveDataset();
+      const nameCol = cols.find(c => c.label.includes('球員') || c.label.includes('姓名')) || cols[1] || cols[0];
+      const jerseyCol = cols.find(c => c.label.includes('背號'));
+      const posCol = cols.find(c => c.label.includes('守位'));
+
+      document.getElementById('modalJerseyBadge').textContent = jerseyCol && row[jerseyCol.key] ? `#${row[jerseyCol.key]}` : 'OB';
+      document.getElementById('modalPlayerName').textContent = row[nameCol.key] || '校友球員';
+      document.getElementById('modalPosTag').textContent = posCol && row[posCol.key] ? `守備位置：${row[posCol.key]}` : (APP_CONFIG.currentCategory === 'pitching' ? 'NCTUOB 投手數據' : 'NCTUOB 打擊數據');
+
+      const body = document.getElementById('modalStatsBody');
+      const statCols = cols.filter(c => c.key !== nameCol?.key && c.key !== jerseyCol?.key && c.key !== posCol?.key);
+
+      body.innerHTML = `
+        <div class="grid grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1">
+          ${statCols
+            .map(c => {
+              let labelText = c.label;
+              if (APP_CONFIG.isLive && c.index === 3 && c.label.toUpperCase() === 'PA') labelText = 'PA (打席)';
+              if (APP_CONFIG.isLive && c.index === 33 && c.label.toUpperCase() === 'PA') labelText = 'PA (面對打席)';
+              const displayVal = formatCellDisplay(c.label, row[c.key]);
+              return `
+                <div class="bg-slate-50 border border-slate-100 rounded-xl p-2.5 text-center">
+                  <div class="text-[11px] font-semibold text-slate-400 mb-0.5">${labelText}</div>
+                  <div class="text-base font-black text-slate-800">${displayVal}</div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+
+      document.getElementById('playerModal').classList.remove('hidden');
+    }
+
+    function closePlayerModal(event) {
+      if (!event || event.target.id === 'playerModal') {
+        document.getElementById('playerModal').classList.add('hidden');
+      }
+    }
+
+    function openSettingsModal() {
+      document.getElementById('inputSheetId').value = APP_CONFIG.sheetId;
+      document.getElementById('inputDefaultGid').value = APP_CONFIG.defaultGid;
+      document.getElementById('inputSheetName').value = APP_CONFIG.customSheetName;
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal(event) {
+      if (!event || event.target.id === 'settingsModal') {
+        document.getElementById('settingsModal').classList.add('hidden');
+      }
+    }
+
+    function applySettingsAndReload() {
+      APP_CONFIG.sheetId = document.getElementById('inputSheetId').value.trim();
+      APP_CONFIG.defaultGid = document.getElementById('inputDefaultGid').value.trim();
+      APP_CONFIG.customSheetName = document.getElementById('inputSheetName').value.trim();
+      closeSettingsModal();
+      loadLiveSheetData();
+    }
+
+    // 網頁載入完成後自動嘗試同步 Google 試算表
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLiveSheetData();
+    });
+  </script>
+</body>
+</html>
+```
+
+### 使用與上線說明：
+1. **開啟試算表讀取權限**：請前往您的 `OB 統計` Google 試算表，點擊右上角 **「共用」**，將存取權改為 **「知道連結的任何人皆可檢視」**，網頁開啟時就會自動透過 Google Visualization API 抓回最新數據。
+2. **切換不同工作表分頁**：頁面預設會抓您提供的 `gid=741514291`，您也可以點擊右上角的 **「資料來源」** 按鈕，自由切換不同的工作表名稱（例如 `Batting`、`Pitching`）或不同的 `gid`。
+3. **免費託管上線**：只要將這份 `index.html` 上傳至 **GitHub Pages** 或 **Vercel**，就能獲得一個專屬的公開網址，直接貼在球隊群組記事本供學長們查詢！
