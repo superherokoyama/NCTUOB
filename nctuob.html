@@ -657,7 +657,13 @@
             .map((c, idx) => {
               const isSorted = APP_CONFIG.sortCol === c.key;
               const sortIcon = isSorted ? (APP_CONFIG.sortAsc ? ' ▲' : ' ▼') : '';
-              const stickyClass = idx === 0 ? 'sticky left-0 z-20 bg-slate-100 sticky-col-shadow' : '';
+              // 凍結第 1 欄 (NO. 背號, min-w-[64px] left-0) 與第 2 欄 (PLAYER 球員, left-[64px])
+              let stickyClass = '';
+              if (idx === 0) {
+                stickyClass = 'sticky left-0 z-20 bg-slate-100 min-w-[64px] w-[64px]';
+              } else if (idx === 1) {
+                stickyClass = 'sticky left-[64px] z-20 bg-slate-100 sticky-col-shadow';
+              }
               // 在 live 模式下為 D欄(index 3) 與 AH欄(index 33) 加上清楚的語意提示標籤
               let displayHeader = c.label;
               if (APP_CONFIG.isLive && c.index === 3 && c.label.toUpperCase() === 'PA') {
@@ -697,7 +703,13 @@
                 .map((c, cIdx) => {
                   const rawVal = row[c.key];
                   const formatted = formatCellDisplay(c.label, rawVal);
-                  const stickyClass = cIdx === 0 ? 'sticky left-0 z-10 bg-white group-hover:bg-purple-50 font-bold text-slate-900 sticky-col-shadow' : '';
+                  // 凍結第 1 欄 (NO.) 與第 2 欄 (PLAYER)，並確保滑鼠懸停時背景色同步切換
+                  let stickyClass = '';
+                  if (cIdx === 0) {
+                    stickyClass = 'sticky left-0 z-10 bg-white group-hover:bg-purple-50 font-bold text-slate-900 min-w-[64px] w-[64px]';
+                  } else if (cIdx === 1) {
+                    stickyClass = 'sticky left-[64px] z-10 bg-white group-hover:bg-purple-50 font-bold text-slate-900 sticky-col-shadow';
+                  }
                   const isKeyMetric = ['打擊率', 'AVG', 'OPS', 'PA', '打席', '局數', 'IP', 'WHIP'].includes(c.label.trim().toUpperCase()) || c.label.toUpperCase().includes('OPS+');
                   const highlightClass = isKeyMetric ? 'font-extrabold text-nctu' : 'text-slate-700';
                   return `<td class="px-3.5 py-3 whitespace-nowrap ${stickyClass} ${highlightClass}">${formatted}</td>`;
@@ -719,7 +731,12 @@
                 const formatted = cIdx === 0 && (rawVal === '' || rawVal === null || rawVal === undefined)
                   ? '<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-nctu text-white text-xs font-black">整隊合計</span>'
                   : formatCellDisplay(c.label, rawVal, true);
-                const stickyClass = cIdx === 0 ? 'sticky left-0 z-10 bg-purple-100 text-nctu font-black sticky-col-shadow' : '';
+                let stickyClass = '';
+                if (cIdx === 0) {
+                  stickyClass = 'sticky left-0 z-10 bg-purple-100 text-nctu font-black min-w-[64px] w-[64px]';
+                } else if (cIdx === 1) {
+                  stickyClass = 'sticky left-[64px] z-10 bg-purple-100 text-nctu font-black sticky-col-shadow';
+                }
                 return `<td class="px-3.5 py-3.5 whitespace-nowrap ${stickyClass}">${formatted}</td>`;
               })
               .join('')}
