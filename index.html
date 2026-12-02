@@ -238,19 +238,49 @@
     };
 
     const DEMO_PITCHING = [
-      { 背號: '18', 球員: '徐若熙', 出賽: 8, 先發: 6, 勝: 4, 敗: 1, 救援: 1, 局數: 32.0, 被安打: 24, 失分: 9, 責失: 7, 四死: 8, 三振: 34, 防禦率: 1.53, WHIP: 1.00 },
-      { 背號: '10', 球員: '陳冠宇', 出賽: 7, 先發: 5, 勝: 3, 敗: 1, 救援: 0, 局數: 26.2, 被安打: 23, 失分: 10, 責失: 8, 四死: 7, 三振: 25, 防禦率: 2.10, WHIP: 1.13 },
-      { 背號: '45', 球員: '古林睿煬', 出賽: 6, 先發: 4, 勝: 3, 敗: 0, 救援: 1, 局數: 21.0, 被安打: 18, 失分: 8, 責失: 7, 四死: 9, 三振: 22, 防禦率: 2.33, WHIP: 1.29 },
-      { 背號: '71', 球員: '江少慶', 出賽: 5, 先發: 2, 勝: 1, 敗: 1, 救援: 2, 局數: 14.0, 被安打: 15, 失分: 7, 責失: 6, 四死: 5, 三振: 11, 防禦率: 3.00, WHIP: 1.43 },
-      { 背號: '29', 球員: '陳仕朋', 出賽: 3, 先發: 0, 勝: 1, 敗: 0, 救援: 0, 局數: 4.2, 被安打: 5, 失分: 3, 責失: 2, 四死: 2, 三振: 4, 防禦率: 3.00, WHIP: 1.50 },
+      { 背號: '18', 球員: '徐若熙', 出賽: 8, 先發: 6, 勝: 4, 敗: 1, 救援: 1, 局數: 32.0, 被安打: 24, 失分: 9, 責失: 7, 四死: 8, 觸身球: 3, 三振: 34, 防禦率: 1.53, WHIP: 1.00 },
+      { 背號: '10', 球員: '陳冠宇', 出賽: 7, 先發: 5, 勝: 3, 敗: 1, 救援: 0, 局數: 26.2, 被安打: 23, 失分: 10, 責失: 8, 四死: 7, 觸身球: 2, 三振: 25, 防禦率: 2.10, WHIP: 1.13 },
+      { 背號: '45', 球員: '古林睿煬', 出賽: 6, 先發: 4, 勝: 3, 敗: 0, 救援: 1, 局數: 21.0, 被安打: 18, 失分: 8, 責失: 7, 四死: 9, 觸身球: 1, 三振: 22, 防禦率: 2.33, WHIP: 1.29 },
+      { 背號: '71', 球員: '江少慶', 出賽: 5, 先發: 2, 勝: 1, 敗: 1, 救援: 2, 局數: 14.0, 被安打: 15, 失分: 7, 責失: 6, 四死: 5, 觸身球: 0, 三振: 11, 防禦率: 3.00, WHIP: 1.43 },
+      { 背號: '29', 球員: '陳仕朋', 出賽: 3, 先發: 0, 勝: 1, 敗: 0, 救援: 0, 局數: 4.2, 被安打: 5, 失分: 3, 責失: 2, 四死: 2, 觸身球: 1, 三振: 4, 防禦率: 3.00, WHIP: 1.50 },
     ];
+
+    // 輔助函式：解析投球局數（AE欄整數局數 + AG欄不完整局數）並轉為三進位制出局數與合併字串
+    function parseUnifiedInnings(wholeVal, fracVal) {
+      let whole = parseInt(wholeVal, 10);
+      if (isNaN(whole)) whole = 0;
+
+      let outs = 0;
+      const fracStr = String(fracVal ?? '').trim();
+      if (fracStr !== '') {
+        if (fracStr === '1/3' || fracStr === '0.1' || fracStr === '.1' || fracStr === '1') {
+          outs = 1;
+        } else if (fracStr === '2/3' || fracStr === '0.2' || fracStr === '.2' || fracStr === '2') {
+          outs = 2;
+        } else {
+          const numFrac = Number(fracStr);
+          if (!isNaN(numFrac)) {
+            if (Math.abs(numFrac - 1 / 3) < 0.05 || numFrac === 0.1) outs = 1;
+            else if (Math.abs(numFrac - 2 / 3) < 0.05 || numFrac === 0.2) outs = 2;
+            else outs = Math.round(numFrac);
+          }
+        }
+      }
+
+      const totalOuts = whole * 3 + outs;
+      const normalizedWhole = Math.floor(totalOuts / 3);
+      const normalizedOuts = totalOuts % 3;
+      return {
+        totalOuts,
+        formatted: `${normalizedWhole}.${normalizedOuts}`,
+      };
+    }
 
     // =========================================================================
     // 2. 連線讀取 Google 試算表 (Google Visualization API)
     // =========================================================================
     async function loadLiveSheetData() {
       updateConnectionStatus('loading', '正在同步 Google 試算表...');
-      // 透過 range=A1:AV200 與前端雙重截斷，確保只取 A 欄到 AV 欄（共 48 欄）
       const baseUrl = `https://docs.google.com/spreadsheets/d/${APP_CONFIG.sheetId}/gviz/tq?tqx=out:json&range=A1:AV200`;
       let targetUrl = `${baseUrl}&gid=${APP_CONFIG.defaultGid}`;
 
@@ -263,7 +293,6 @@
         if (!response.ok) throw new Error('HTTP status ' + response.status);
         const rawText = await response.text();
 
-        // 解析 Google Visualization 回傳的 JSONP 包裝字串
         const jsonMatch = rawText.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
         if (!jsonMatch || !jsonMatch[1]) throw new Error('非預期的回傳格式（可能未開啟公開權限）');
 
@@ -273,7 +302,6 @@
         }
 
         const table = parsed.table;
-        // 嚴格限制只取前 48 欄 (A 欄 ~ AV 欄，index 0 ~ 47)
         const limitedCols = table.cols.slice(0, MAX_ALLOWED_COLS);
         const headers = limitedCols.map((col, idx) => (col.label || col.id || `欄位${idx + 1}`).trim());
         const colDefs = limitedCols.map((col, idx) => ({
@@ -284,7 +312,6 @@
         const rows = [];
         let extractedTeamTotal = null;
 
-        // 判斷 gviz 是否已將第一列當作標題列（影響試算表實際列號對應）
         const hasColLabels = limitedCols.some(col => col.label && col.label.trim() !== '');
 
         for (let r = 0; r < table.rows.length; r++) {
@@ -304,17 +331,19 @@
                 hasContent = true;
               }
             }
-            // 以唯一欄位索引鍵值儲存，徹底避免 D欄(index 3) 與 AH欄(index 33) 同名互相覆蓋
             rowObj[def.key] = val;
           });
 
           if (!hasContent) continue;
 
-          // 計算該列在 Google 試算表中的實際列號（第 1 列為標題時，r=0 對應第 2 列，r=94 對應第 96 列）
+          // 合併計算 AE欄 (index 30) 與 AG欄 (index 32) 的三進位制投球局數
+          const ipParsed = parseUnifiedInnings(rowObj._col_30, rowObj._col_32);
+          rowObj._total_outs = ipParsed.totalOuts;
+          rowObj._formatted_ip = ipParsed.formatted;
+
           const sheetRowNumber = hasColLabels ? r + 2 : r + 1;
           const rowSummaryText = [rowObj._col_0, rowObj._col_1, rowObj._col_2, rowObj._col_3].join(' ');
 
-          // 精準鎖定試算表第 96 列，或標註為「整隊合計 / 合計 / 總計」的匯總列
           if (
             sheetRowNumber === 96 ||
             rowSummaryText.includes('整隊合計') ||
@@ -323,7 +352,7 @@
             rowSummaryText.trim() === '合計'
           ) {
             extractedTeamTotal = rowObj;
-            continue; // 獨立抽離，絕對不放入一般球員陣列參與排序
+            continue;
           }
 
           rows.push(rowObj);
@@ -375,7 +404,7 @@
     }
 
     // =========================================================================
-    // 3. 數據類別切換控制 (C~Y欄打擊 / AA~AT欄投球 / A~AV總表)
+    // 3. 數據類別切換控制 (C~Y欄打擊 / AA~AT欄投球)
     // =========================================================================
     function switchDataCategory(cat) {
       APP_CONFIG.currentCategory = cat;
@@ -400,31 +429,40 @@
     function getActiveDataset() {
       if (APP_CONFIG.isLive && APP_CONFIG.liveRows.length > 0) {
         const allCols = APP_CONFIG.liveColDefs;
-        // 保留前 2 欄球員識別資訊 (A~B欄: 背號/姓名)，並依據類別切割指定欄位區間
         const identityCols = allCols.slice(0, 2);
         let selectedCols = [];
         let title = '';
 
         if (APP_CONFIG.currentCategory === 'pitching') {
-          // AA~AT 欄對應 0-based index 26 ~ 45 (其中 AH 欄為 index 33，即投手面對打者 PA 數)
-          const pitchingSlice = allCols.slice(26, 46);
+          // AA~AT 欄 (index 26 ~ 45)，將 AE~AG 欄 (index 30~32) 合併為單一三進位制「投球局數 (IP)」欄位
+          const pitchingSlice = [];
+          for (let idx = 26; idx <= 45 && idx < allCols.length; idx++) {
+            if (idx === 30) {
+              pitchingSlice.push({
+                index: 30,
+                key: '_formatted_ip',
+                sortKey: '_total_outs',
+                label: '投球局數 (IP)',
+                isUnifiedIP: true,
+              });
+            } else if (idx === 31 || idx === 32) {
+              continue;
+            } else {
+              pitchingSlice.push(allCols[idx]);
+            }
+          }
           selectedCols = [...identityCols, ...pitchingSlice];
           title = `投球排行榜`;
         } else {
-          // 預設打擊排行榜：C~Y 欄對應 0-based index 2 ~ 24 (其中 D 欄為 index 3，即打者 PA 數)
           const battingSlice = allCols.slice(2, 25);
           selectedCols = [...identityCols, ...battingSlice];
           title = `打擊排行榜`;
         }
 
-        // 過濾在該類別下有效出賽/有數據的球員（例如切換到投球榜時，過濾完全無投球局數的野手）
         let filteredByCategory = APP_CONFIG.liveRows;
         if (APP_CONFIG.currentCategory === 'pitching') {
-          const ipColObj = selectedCols.find(c => c.label.includes('局數') || c.label.toUpperCase().includes('IP'));
-          if (ipColObj) {
-            const pitchers = APP_CONFIG.liveRows.filter(r => r[ipColObj.key] !== '' && r[ipColObj.key] !== null && Number(r[ipColObj.key]) > 0);
-            if (pitchers.length > 0) filteredByCategory = pitchers;
-          }
+          const pitchers = APP_CONFIG.liveRows.filter(r => (r._total_outs ?? 0) > 0);
+          if (pitchers.length > 0) filteredByCategory = pitchers;
         }
 
         return {
@@ -470,21 +508,32 @@
       const { cols, rows } = getActiveDataset();
       const container = document.getElementById('leadersHighlightGrid');
 
-      // 自動尋找對應欄位定義物件（Live 模式下精準區分 D欄 index 3 與 AH欄 index 33）
       const avgCol = cols.find(c => c.label.includes('打擊率') || c.label.toUpperCase() === 'AVG');
       const batterPaCol = APP_CONFIG.isLive
         ? cols.find(c => c.index === 3) || cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA')
         : cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA');
       const opsCol = cols.find(c => c.label.toUpperCase() === 'OPS');
-      const ipCol = cols.find(c => c.label.includes('局數') || c.label.toUpperCase() === 'IP');
+      const ipCol = cols.find(c => c.isUnifiedIP || c.label.includes('局數') || c.label.toUpperCase() === 'IP');
       const whipCol = cols.find(c => c.label.toUpperCase() === 'WHIP');
+      // 精準鎖定 AM 欄 (0-based index 38) 或標題為 HB / HP / HBP / 觸身 的欄位
+      const hbpCol = APP_CONFIG.isLive
+        ? cols.find(c => c.index === 38) || cols.find(c => ['HB', 'HP', 'HBP'].includes(c.label.trim().toUpperCase()) || c.label.includes('觸身'))
+        : cols.find(c => ['HB', 'HP', 'HBP'].includes(c.label.trim().toUpperCase()) || c.label.includes('觸身'));
 
       let candidateMetrics = [];
 
       if (APP_CONFIG.currentCategory === 'pitching') {
-        // 投球排行榜追蹤：投球局數 (IP) 與 WHIP 排名
-        if (ipCol) candidateMetrics.push({ label: `投球局數王 (${ipCol.label})`, colObj: ipCol, asc: false, icon: '⏱️', fmt: v => `${Number(v).toFixed(1)} 局` });
+        // 投球排行榜追蹤：投球局數 (IP)、WHIP 與 AM欄觸身球王 (HB) 排名
+        if (ipCol) candidateMetrics.push({
+          label: `投球局數王`,
+          colObj: ipCol,
+          sortKey: APP_CONFIG.isLive ? '_total_outs' : ipCol.key,
+          asc: false,
+          icon: '⏱️',
+          fmt: (v, row) => APP_CONFIG.isLive && row?._formatted_ip ? `${row._formatted_ip} 局` : `${Number(v).toFixed(1)} 局`
+        });
         if (whipCol) candidateMetrics.push({ label: `每局被上壘率王 (${whipCol.label})`, colObj: whipCol, asc: true, icon: '🎯', fmt: v => Number(v).toFixed(2) });
+        if (hbpCol) candidateMetrics.push({ label: `觸身球王 (${hbpCol.label || 'HB'})`, colObj: hbpCol, asc: false, icon: '💥', fmt: v => `${v} 次` });
       } else {
         // 打擊排行榜追蹤：打擊率 (AVG)、D欄打者打席數 (PA)、OPS 排名
         if (avgCol) candidateMetrics.push({ label: `打擊率王 (${avgCol.label})`, colObj: avgCol, asc: false, icon: '👑', fmt: v => Number(v).toFixed(3).replace(/^0/, '') });
@@ -499,16 +548,18 @@
         .map(m => {
           if (!m.colObj) return '';
           const key = m.colObj.key;
-          const valid = rows.filter(r => r[key] !== '' && r[key] !== null && !isNaN(Number(r[key])));
-          // 過濾掉局數或打席為 0 的無效數據（特別是 WHIP 由低至高排序時避免 0.00 排第一）
+          const sKey = m.sortKey || key;
+          const valid = rows.filter(r => r[sKey] !== '' && r[sKey] !== null && !isNaN(Number(r[sKey])));
           const activeValid = valid.filter(r => {
-            if (whipCol && key === whipCol.key && ipCol && Number(r[ipCol.key]) <= 0) return false;
-            if (ipCol && key === ipCol.key && Number(r[ipCol.key]) <= 0) return false;
+            const hasIP = APP_CONFIG.isLive ? (r._total_outs > 0) : (ipCol && Number(r[ipCol.key]) > 0);
+            if (whipCol && key === whipCol.key && !hasIP) return false;
+            if (ipCol && key === ipCol.key && !hasIP) return false;
+            if (hbpCol && key === hbpCol.key && !hasIP) return false;
             if (batterPaCol && key === batterPaCol.key && Number(r[batterPaCol.key]) <= 0) return false;
             return true;
           });
           const targetList = activeValid.length > 0 ? activeValid : valid;
-          targetList.sort((a, b) => (m.asc ? Number(a[key]) - Number(b[key]) : Number(b[key]) - Number(a[key])));
+          targetList.sort((a, b) => (m.asc ? Number(a[sKey]) - Number(b[sKey]) : Number(b[sKey]) - Number(a[sKey])));
           const top3 = targetList.slice(0, 3);
           if (top3.length === 0) return '';
 
@@ -523,7 +574,7 @@
               </div>
               <div class="flex items-baseline justify-between border-b border-slate-100 pb-3 mb-2.5">
                 <div class="font-black text-lg text-slate-900">${firstJersey}${first[nameCol.key] || '--'}</div>
-                <div class="text-2xl font-black text-nctu">${m.fmt(first[key])}</div>
+                <div class="text-2xl font-black text-nctu">${m.fmt(first[key], first)}</div>
               </div>
               <div class="space-y-1.5 text-xs">
                 ${top3
@@ -533,7 +584,7 @@
                     return `
                       <div class="flex items-center justify-between text-slate-600">
                         <span><strong class="text-slate-400 mr-1">${idx + 2}.</strong>${jStr}${p[nameCol.key]}</span>
-                        <span class="font-bold text-slate-800">${m.fmt(p[key])}</span>
+                        <span class="font-bold text-slate-800">${m.fmt(p[key], p)}</span>
                       </div>
                     `;
                   })
@@ -544,7 +595,6 @@
         })
         .filter(Boolean);
 
-      // 動態調整網格欄數（2、3 或 4 欄）
       container.className = `grid grid-cols-1 sm:grid-cols-2 ${cardsHtml.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`;
       container.innerHTML = cardsHtml.join('');
     }
@@ -556,13 +606,11 @@
       const keyword = document.getElementById('playerSearchInput').value.trim().toLowerCase();
       const qualifiedOnly = document.getElementById('qualifiedOnlyToggle').checked;
 
-      // 精準尋找達標判斷欄位（打擊用 D欄 index 3 的打者 PA；投球用局數 IP）
       const batterPaCol = APP_CONFIG.isLive
         ? cols.find(c => c.index === 3) || cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA')
         : cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA');
-      const ipCol = cols.find(c => c.label.includes('局數') || c.label.toUpperCase() === 'IP');
+      const ipCol = cols.find(c => c.isUnifiedIP || c.label.includes('局數') || c.label.toUpperCase() === 'IP');
 
-      // 過濾邏輯（僅針對一般球員，totalRow 第 96 列獨立在外）
       let filtered = rows.filter(row => {
         if (keyword) {
           const rowText = cols.map(c => row[c.key]).join(' ').toLowerCase();
@@ -574,17 +622,22 @@
             if (pa >= 0 && pa < 20) return false;
           }
           if (APP_CONFIG.currentCategory === 'pitching' && ipCol) {
-            const ip = Number(row[ipCol.key] ?? -1);
-            if (ip >= 0 && ip < 10) return false;
+            if (APP_CONFIG.isLive) {
+              if ((row._total_outs ?? 0) < 30) return false;
+            } else {
+              const rawIp = Number(row[ipCol.key] ?? -1);
+              const whole = Math.floor(rawIp);
+              const outs = Math.round((rawIp - whole) * 10);
+              if (whole * 3 + outs < 30) return false;
+            }
           }
         }
         return true;
       });
 
-      // 排序邏輯（僅排序球員陣列，第 96 列整隊合計完全不參與排序）
       const sortColObj = APP_CONFIG.sortCol ? cols.find(c => c.key === APP_CONFIG.sortCol) : null;
       if (sortColObj) {
-        const colKey = sortColObj.key;
+        const colKey = sortColObj.sortKey || sortColObj.key;
         filtered.sort((a, b) => {
           const valA = a[colKey];
           const valB = b[colKey];
@@ -601,7 +654,6 @@
 
       document.getElementById('playerCountBadge').textContent = `${filtered.length} 位球員`;
 
-      // 渲染表頭
       const thead = document.getElementById('statsTableHead');
       thead.innerHTML = `
         <tr>
@@ -609,14 +661,12 @@
             .map((c, idx) => {
               const isSorted = APP_CONFIG.sortCol === c.key;
               const sortIcon = isSorted ? (APP_CONFIG.sortAsc ? ' ▲' : ' ▼') : '';
-              // 凍結第 1 欄 (NO. 背號, min-w-[64px] left-0) 與第 2 欄 (PLAYER 球員, left-[64px])
               let stickyClass = '';
               if (idx === 0) {
                 stickyClass = 'sticky left-0 z-20 bg-slate-100 min-w-[64px] w-[64px]';
               } else if (idx === 1) {
                 stickyClass = 'sticky left-[64px] z-20 bg-slate-100 sticky-col-shadow';
               }
-              // 在 live 模式下為 D欄(index 3) 與 AH欄(index 33) 加上清楚的語意提示標籤
               let displayHeader = c.label;
               if (APP_CONFIG.isLive && c.index === 3 && c.label.toUpperCase() === 'PA') {
                 displayHeader = 'PA (打席)';
@@ -633,7 +683,6 @@
         </tr>
       `;
 
-      // 渲染表身
       const tbody = document.getElementById('statsTableBody');
       if (filtered.length === 0 && !totalRow) {
         tbody.innerHTML = `
@@ -654,15 +703,14 @@
               ${cols
                 .map((c, cIdx) => {
                   const rawVal = row[c.key];
-                  const formatted = formatCellDisplay(c.label, rawVal);
-                  // 凍結第 1 欄 (NO.) 與第 2 欄 (PLAYER)，並確保滑鼠懸停時背景色同步切換
+                  const formatted = c.isUnifiedIP ? (rawVal || '0.0') : formatCellDisplay(c.label, rawVal);
                   let stickyClass = '';
                   if (cIdx === 0) {
                     stickyClass = 'sticky left-0 z-10 bg-white group-hover:bg-purple-50 font-bold text-slate-900 min-w-[64px] w-[64px]';
                   } else if (cIdx === 1) {
                     stickyClass = 'sticky left-[64px] z-10 bg-white group-hover:bg-purple-50 font-bold text-slate-900 sticky-col-shadow';
                   }
-                  const isKeyMetric = ['打擊率', 'AVG', 'OPS', 'PA', '打席', '局數', 'IP', 'WHIP'].includes(c.label.trim().toUpperCase()) || c.label.toUpperCase().includes('OPS+');
+                  const isKeyMetric = c.isUnifiedIP || ['打擊率', 'AVG', 'OPS', 'PA', '打席', '局數', 'IP', 'WHIP'].includes(c.label.trim().toUpperCase()) || c.label.toUpperCase().includes('OPS+');
                   const highlightClass = isKeyMetric ? 'font-extrabold text-nctu' : 'text-slate-700';
                   return `<td class="px-3.5 py-3 whitespace-nowrap ${stickyClass} ${highlightClass}">${formatted}</td>`;
                 })
@@ -672,7 +720,6 @@
         })
         .join('');
 
-      // 渲染獨立固定於表格底部的「第 96 列整隊合計」彙總列（不參與排序）
       let teamTotalHtml = '';
       if (totalRow) {
         teamTotalHtml = `
@@ -682,7 +729,7 @@
                 const rawVal = totalRow[c.key];
                 const formatted = cIdx === 0 && (rawVal === '' || rawVal === null || rawVal === undefined)
                   ? '<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-nctu text-white text-xs font-black">整隊合計</span>'
-                  : formatCellDisplay(c.label, rawVal, true);
+                  : (c.isUnifiedIP ? (rawVal || '0.0') : formatCellDisplay(c.label, rawVal, true));
                 let stickyClass = '';
                 if (cIdx === 0) {
                   stickyClass = 'sticky left-0 z-10 bg-purple-100 text-nctu font-black min-w-[64px] w-[64px]';
@@ -705,7 +752,6 @@
       const numVal = Number(val);
 
       if (!isNaN(numVal) && String(val).trim() !== '') {
-        // 隊內 OPS+ 統一顯示至小數點後第一位
         if (cleanHeader.includes('OPS+')) {
           return numVal.toFixed(1);
         }
@@ -730,7 +776,6 @@
         APP_CONFIG.sortAsc = !APP_CONFIG.sortAsc;
       } else {
         APP_CONFIG.sortCol = colKey;
-        // 防禦率、WHIP 與背號預設由低到高，其餘數據由高到低
         const targetLabel = (colLabel || colKey).trim().toUpperCase();
         APP_CONFIG.sortAsc = ['防禦率', 'ERA', 'WHIP', '背號'].includes(targetLabel);
       }
@@ -761,7 +806,7 @@
               let labelText = c.label;
               if (APP_CONFIG.isLive && c.index === 3 && c.label.toUpperCase() === 'PA') labelText = 'PA (打席)';
               if (APP_CONFIG.isLive && c.index === 33 && c.label.toUpperCase() === 'PA') labelText = 'PA (面對打席)';
-              const displayVal = formatCellDisplay(c.label, row[c.key]);
+              const displayVal = c.isUnifiedIP ? (row[c.key] || '0.0') : formatCellDisplay(c.label, row[c.key]);
               return `
                 <div class="bg-slate-50 border border-slate-100 rounded-xl p-2.5 text-center">
                   <div class="text-[11px] font-semibold text-slate-400 mb-0.5">${labelText}</div>
