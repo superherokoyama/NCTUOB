@@ -75,9 +75,24 @@
 
     <!-- 主功能分頁切換列 -->
     <div class="bg-nctu-dark/60 border-t border-white/10">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto no-scrollbar gap-1 sm:gap-2 py-1.5">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-2 py-2">
         <div class="px-4 py-1.5 rounded-lg text-sm font-bold bg-white text-nctu shadow-sm">
           📊 隊內完整數據查詢與排行榜
+        </div>
+
+        <!-- 多球季下拉式切換選單 -->
+        <div class="flex items-center gap-2 bg-white/10 px-3 py-1 rounded-xl border border-white/15">
+          <label for="seasonSelect" class="text-xs font-bold text-purple-200 whitespace-nowrap">選擇球季：</label>
+          <div class="relative">
+            <select id="seasonSelect" onchange="switchSeason(this.value)" class="appearance-none bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-xs pl-3 pr-7 py-1.5 rounded-lg shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-white transition">
+              <option value="2026" selected>2026 stats</option>
+              <option value="2027">2027 stats</option>
+              <option value="all-time">all-time stats</option>
+            </select>
+            <svg class="w-3.5 h-3.5 text-slate-900 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
         </div>
       </div>
     </div>
@@ -169,7 +184,7 @@
       <div class="flex items-center gap-2">
         <span class="font-bold text-nctu">NCTUOB 交大校友棒球隊</span>
         <span>•</span>
-        <span>資料直連 Google 試算表 (OB 統計)</span>
+        <span id="footerSheetSource">資料直連 Google 試算表 (2026 stats)</span>
       </div>
       <div id="lastUpdatedFooter">最後同步時間：--</div>
     </div>
@@ -206,10 +221,28 @@
     // =========================================================================
     const MAX_ALLOWED_COLS = 48; // 限制僅讀取 A 欄 ~ AV 欄 (index 0 ~ 47)
 
+    // 各球季對應的 Google 試算表工作表分頁名稱（2026 stats / 2027 stats / all-time stats）
+    const SEASONS_CONFIG = {
+      '2026': {
+        label: '2026 stats',
+        sheetName: '2026 stats',
+        gid: '741514291',
+      },
+      '2027': {
+        label: '2027 stats',
+        sheetName: '2027 stats',
+        gid: '',
+      },
+      'all-time': {
+        label: 'all-time stats',
+        sheetName: 'all-time stats',
+        gid: '',
+      },
+    };
+
     const APP_CONFIG = {
       sheetId: '1Z1zCZ--8l6APwtH2gJLBMjcEZcPu1BFTsIpxevEyhaA',
-      defaultGid: '741514291',
-      customSheetName: '',
+      currentSeason: '2026', // '2026' | '2027' | 'all-time'
       currentCategory: 'batting', // 'batting' | 'pitching'
       sortCol: null,
       sortAsc: false,
@@ -279,14 +312,33 @@
     // =========================================================================
     // 2. 連線讀取 Google 試算表 (Google Visualization API)
     // =========================================================================
-    async function loadLiveSheetData() {
-      updateConnectionStatus('loading', '正在同步 Google 試算表...');
-      const baseUrl = `https://docs.google.com/spreadsheets/d/${APP_CONFIG.sheetId}/gviz/tq?tqx=out:json&range=A1:AV200`;
-      let targetUrl = `${baseUrl}&gid=${APP_CONFIG.defaultGid}`;
+    function switchSeason(seasonKey) {
+      if (!SEASONS_CONFIG[seasonKey]) return;
+      APP_CONFIG.currentSeason = seasonKey;
+      APP_CONFIG.sortCol = null;
 
-      if (APP_CONFIG.customSheetName.trim() !== '') {
-        targetUrl = `${baseUrl}&sheet=${encodeURIComponent(APP_CONFIG.customSheetName.trim())}`;
+      const seasonSelect = document.getElementById('seasonSelect');
+      if (seasonSelect && seasonSelect.value !== seasonKey) {
+        seasonSelect.value = seasonKey;
       }
+
+      const seasonInfo = SEASONS_CONFIG[seasonKey];
+      const footerSource = document.getElementById('footerSheetSource');
+      if (footerSource) {
+        footerSource.textContent = `資料直連 Google 試算表 (${seasonInfo.sheetName})`;
+      }
+
+      loadLiveSheetData();
+    }
+
+    async function loadLiveSheetData() {
+      const seasonInfo = SEASONS_CONFIG[APP_CONFIG.currentSeason] || SEASONS_CONFIG['2026'];
+      updateConnectionStatus('loading', `正在同步 ${seasonInfo.label}...`);
+      const baseUrl = `https://docs.google.com/spreadsheets/d/${APP_CONFIG.sheetId}/gviz/tq?tqx=out:json&range=A1:AV200`;
+      // 優先使用指定工作表分頁名稱讀取（若該分頁設有 GID 亦可相容）
+      const targetUrl = seasonInfo.sheetName
+        ? `${baseUrl}&sheet=${encodeURIComponent(seasonInfo.sheetName)}`
+        : `${baseUrl}&gid=${seasonInfo.gid}`;
 
       try {
         const response = await fetch(targetUrl);
@@ -365,21 +417,19 @@
         APP_CONFIG.liveColDefs = colDefs;
         APP_CONFIG.liveRows = rows;
         APP_CONFIG.teamTotalRow = extractedTeamTotal;
-        APP_CONFIG.currentCategory = 'batting';
 
         document.getElementById('demoAlertBanner').classList.add('hidden');
-        updateConnectionStatus('live', `即時連線成功 (${rows.length} 位球員)`);
+        updateConnectionStatus('live', `${seasonInfo.label} 已連線 (${rows.length} 位球員)`);
         updateTimestamp();
-        switchDataCategory('batting');
+        switchDataCategory(APP_CONFIG.currentCategory);
       } catch (err) {
-        console.warn('試算表即時讀取失敗，自動切換為內建範例資料模式：', err.message);
+        console.warn(`${seasonInfo.label} 即時讀取失敗，自動切換為內建範例資料模式：`, err.message);
         APP_CONFIG.isLive = false;
         APP_CONFIG.teamTotalRow = DEMO_TEAM_TOTAL;
-        APP_CONFIG.currentCategory = 'batting';
         document.getElementById('demoAlertBanner').classList.remove('hidden');
-        updateConnectionStatus('demo', '範例展示模式');
+        updateConnectionStatus('demo', `${seasonInfo.label} (範例模式)`);
         updateTimestamp();
-        switchDataCategory('batting');
+        switchDataCategory(APP_CONFIG.currentCategory);
       }
     }
 
@@ -427,6 +477,7 @@
     // 4. 數據表格與排行榜渲染邏輯
     // =========================================================================
     function getActiveDataset() {
+      const seasonLabel = (SEASONS_CONFIG[APP_CONFIG.currentSeason] || SEASONS_CONFIG['2026']).label;
       if (APP_CONFIG.isLive && APP_CONFIG.liveRows.length > 0) {
         const allCols = APP_CONFIG.liveColDefs;
         const identityCols = allCols.slice(0, 2);
@@ -452,11 +503,11 @@
             }
           }
           selectedCols = [...identityCols, ...pitchingSlice];
-          title = `投球排行榜`;
+          title = `${seasonLabel}｜投球排行榜`;
         } else {
           const battingSlice = allCols.slice(2, 25);
           selectedCols = [...identityCols, ...battingSlice];
-          title = `打擊排行榜`;
+          title = `${seasonLabel}｜打擊排行榜`;
         }
 
         let filteredByCategory = APP_CONFIG.liveRows;
@@ -496,7 +547,7 @@
           cols: demoCols,
           rows: DEMO_PITCHING,
           totalRow: null,
-          title: '投球數據排行榜 (AA~AT欄｜範例資料)',
+          title: `${seasonLabel}｜投球數據排行榜 (範例資料)`,
         };
       }
       const demoBattingCols = Object.keys(DEMO_BATTING[0]).slice(0, MAX_ALLOWED_COLS).map((k, idx) => ({
@@ -508,7 +559,7 @@
         cols: demoBattingCols,
         rows: DEMO_BATTING,
         totalRow: DEMO_TEAM_TOTAL,
-        title: '打擊數據排行榜 (C~Y欄｜範例資料)',
+        title: `${seasonLabel}｜打擊數據排行榜 (範例資料)`,
       };
     }
 
