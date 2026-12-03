@@ -513,11 +513,13 @@
           title = `${seasonLabel}｜打擊排行榜`;
         }
 
-        // 在「生涯」數據表格中，過濾隱藏 OPS+ 與 隊內ERA+ 欄位
+        // 在「生涯」數據表格中，過濾隱藏 OPS+、隊內ERA+ 以及最後出現的 Y 欄位 (index 24)
         if (APP_CONFIG.currentSeason === 'all-time') {
           selectedCols = selectedCols.filter(c => {
             const upperLabel = c.label.trim().toUpperCase();
-            return !upperLabel.includes('OPS+') && !upperLabel.includes('ERA+');
+            if (upperLabel.includes('OPS+') || upperLabel.includes('ERA+')) return false;
+            if (APP_CONFIG.currentCategory === 'batting' && (c.index === 24 || upperLabel === 'Y')) return false;
+            return true;
           });
         }
 
