@@ -85,6 +85,7 @@
           <label for="seasonSelect" class="text-xs font-bold text-orange-100 whitespace-nowrap">選擇球季：</label>
           <div class="relative">
             <select id="seasonSelect" onchange="switchSeason(this.value)" class="appearance-none bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-xs pl-3 pr-7 py-1.5 rounded-lg shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-white transition">
+              <option value="2025">2025 球季</option>
               <option value="2026" selected>2026 球季</option>
               <option value="2027">2027 球季</option>
               <option value="all-time">生涯</option>
@@ -216,13 +217,15 @@
 
   <!-- 核心應用程式邏輯 -->
   <script>
-    // =========================================================================
-    // 1. 全域狀態與預設範例資料 (當試算表未公開時的優雅降級備援)
-    // =========================================================================
     const MAX_ALLOWED_COLS = 48; // 限制僅讀取 A 欄 ~ AV 欄 (index 0 ~ 47)
 
-    // 各球季對應的 Google 試算表工作表分頁名稱（2026 stats / 2027 stats / all-time stats）
+    // 各球季對應的 Google 試算表工作表分頁名稱（2025 stats / 2026 stats / 2027 stats / all-time stats）
     const SEASONS_CONFIG = {
+      '2025': {
+        label: '2025 球季',
+        sheetName: '2025 stats',
+        gid: '',
+      },
       '2026': {
         label: '2026 球季',
         sheetName: '2026 stats',
@@ -242,7 +245,7 @@
 
     const APP_CONFIG = {
       sheetId: '1Z1zCZ--8l6APwtH2gJLBMjcEZcPu1BFTsIpxevEyhaA',
-      currentSeason: '2026', // '2026' | '2027' | 'all-time'
+      currentSeason: '2026', // '2025' | '2026' | '2027' | 'all-time'
       currentCategory: 'batting', // 'batting' | 'pitching'
       sortCol: null,
       sortAsc: false,
@@ -510,6 +513,14 @@
           title = `${seasonLabel}｜打擊排行榜`;
         }
 
+        // 在「生涯」數據表格中，過濾隱藏 OPS+ 與 隊內ERA+ 欄位
+        if (APP_CONFIG.currentSeason === 'all-time') {
+          selectedCols = selectedCols.filter(c => {
+            const upperLabel = c.label.trim().toUpperCase();
+            return !upperLabel.includes('OPS+') && !upperLabel.includes('ERA+');
+          });
+        }
+
         let filteredByCategory = APP_CONFIG.liveRows;
         if (APP_CONFIG.currentCategory === 'pitching') {
           const pitchers = APP_CONFIG.liveRows.filter(r => (r._total_outs ?? 0) > 0);
@@ -538,11 +549,14 @@
       }
 
       if (APP_CONFIG.currentCategory === 'pitching') {
-        const demoCols = Object.keys(DEMO_PITCHING[0]).slice(0, MAX_ALLOWED_COLS).map((k, idx) => ({
+        let demoCols = Object.keys(DEMO_PITCHING[0]).slice(0, MAX_ALLOWED_COLS).map((k, idx) => ({
           index: idx,
           key: k,
           label: k,
         }));
+        if (APP_CONFIG.currentSeason === 'all-time') {
+          demoCols = demoCols.filter(c => !c.label.toUpperCase().includes('OPS+') && !c.label.toUpperCase().includes('ERA+'));
+        }
         return {
           cols: demoCols,
           rows: DEMO_PITCHING,
@@ -550,11 +564,14 @@
           title: `${seasonLabel}｜投球數據排行榜 (範例資料)`,
         };
       }
-      const demoBattingCols = Object.keys(DEMO_BATTING[0]).slice(0, MAX_ALLOWED_COLS).map((k, idx) => ({
+      let demoBattingCols = Object.keys(DEMO_BATTING[0]).slice(0, MAX_ALLOWED_COLS).map((k, idx) => ({
         index: idx,
         key: k,
         label: k,
       }));
+      if (APP_CONFIG.currentSeason === 'all-time') {
+        demoBattingCols = demoBattingCols.filter(c => !c.label.toUpperCase().includes('OPS+') && !c.label.toUpperCase().includes('ERA+'));
+      }
       return {
         cols: demoBattingCols,
         rows: DEMO_BATTING,
