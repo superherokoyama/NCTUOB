@@ -211,7 +211,7 @@
 
   <!-- 核心應用程式邏輯 -->
   <script>
-    const MAX_ALLOWED_COLS = 48; // 限制僅讀取 A 欄 ~ AV 欄 (index 0 ~ 47)
+    const MAX_ALLOWED_COLS = 51; // 讀取 A 欄 ~ AY 欄 (index 0 ~ 50，包含生涯專用 AV/AW/AX/AY 欄位)
 
     // 各球季對應的 Google 試算表工作表分頁名稱（2025 stats / 2026 stats / 2027 stats / all-time stats）
     const SEASONS_CONFIG = {
@@ -331,7 +331,7 @@
     async function loadLiveSheetData() {
       const seasonInfo = SEASONS_CONFIG[APP_CONFIG.currentSeason] || SEASONS_CONFIG['2026'];
       updateConnectionStatus('loading', `正在同步 ${seasonInfo.label}...`);
-      const baseUrl = `https://docs.google.com/spreadsheets/d/${APP_CONFIG.sheetId}/gviz/tq?tqx=out:json&range=A1:AV200`;
+      const baseUrl = `https://docs.google.com/spreadsheets/d/${APP_CONFIG.sheetId}/gviz/tq?tqx=out:json&range=A1:AY200`;
       // 優先使用指定工作表分頁名稱讀取（若該分頁設有 GID 亦可相容）
       const targetUrl = seasonInfo.sheetName
         ? `${baseUrl}&sheet=${encodeURIComponent(seasonInfo.sheetName)}`
@@ -524,10 +524,20 @@
               pitchingSlice.push(allCols[idx]);
             }
           }
+          // 生涯投球數據中加入 AX (index 49) 與 AY (index 50) 欄位
+          if (APP_CONFIG.currentSeason === 'all-time') {
+            if (allCols[49]) pitchingSlice.push(allCols[49]);
+            if (allCols[50]) pitchingSlice.push(allCols[50]);
+          }
           selectedCols = [...identityCols, ...pitchingSlice];
           title = `${seasonLabel}｜投球排行榜`;
         } else {
           const battingSlice = allCols.slice(2, 25);
+          // 生涯打擊數據中加入 AV (index 47) 與 AW (index 48) 欄位
+          if (APP_CONFIG.currentSeason === 'all-time') {
+            if (allCols[47]) battingSlice.push(allCols[47]);
+            if (allCols[48]) battingSlice.push(allCols[48]);
+          }
           selectedCols = [...identityCols, ...battingSlice];
           title = `${seasonLabel}｜打擊排行榜`;
         }
@@ -865,7 +875,7 @@
           if (c.isUnifiedIP) {
             td.textContent = rawVal || '0.0';
           } else {
-            appendFormattedCell(td, c.label, rawVal, false);
+            appendFormattedCell(td, c.label, rawVal, false, c.index);
           }
           tr.appendChild(td);
         });
@@ -896,7 +906,7 @@
           } else if (c.isUnifiedIP) {
             td.textContent = rawVal || '0.0';
           } else {
-            appendFormattedCell(td, c.label, rawVal, true);
+            appendFormattedCell(td, c.label, rawVal, true, c.index);
           }
           totalTr.appendChild(td);
         });
@@ -907,7 +917,7 @@
       tbody.replaceChildren(bodyFragment);
     }
 
-    function appendFormattedCell(container, header, val, isTotalRow = false) {
+    function appendFormattedCell(container, header, val, isTotalRow = false, colIndex = -1) {
       if (val === null || val === undefined || val === '') {
         const emptySpan = document.createElement('span');
         emptySpan.className = 'text-slate-300';
@@ -916,9 +926,17 @@
         return;
       }
       const cleanHeader = header.trim().toUpperCase();
-      const numVal = Number(val);
+      const strVal = String(val).trim();
+      const isPercentStr = strVal.endsWith('%');
+      const numVal = Number(isPercentStr ? strVal.slice(0, -1) : strVal);
 
-      if (!isNaN(numVal) && String(val).trim() !== '') {
+      if (!isNaN(numVal) && strVal !== '') {
+        // AV (index 47) 與 AW (index 48) 欄位以百分比型式呈現至小數點後第一位 (例如 12.5%)
+        if (colIndex === 47 || colIndex === 48) {
+          const pct = isPercentStr ? numVal : numVal * 100;
+          container.textContent = `${pct.toFixed(1)}%`;
+          return;
+        }
         if (cleanHeader.includes('OPS+')) {
           container.textContent = numVal.toFixed(1);
           return;
@@ -997,7 +1015,7 @@
         if (c.isUnifiedIP) {
           valDiv.textContent = row[c.key] || '0.0';
         } else {
-          appendFormattedCell(valDiv, c.label, row[c.key], false);
+          appendFormattedCell(valDiv, c.label, row[c.key], false, c.index);
         }
 
         cellCard.append(labelDiv, valDiv);
