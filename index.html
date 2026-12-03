@@ -85,9 +85,9 @@
           <label for="seasonSelect" class="text-xs font-bold text-orange-100 whitespace-nowrap">選擇球季：</label>
           <div class="relative">
             <select id="seasonSelect" onchange="switchSeason(this.value)" class="appearance-none bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-xs pl-3 pr-7 py-1.5 rounded-lg shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-white transition">
-              <option value="2026" selected>2026 stats</option>
-              <option value="2027">2027 stats</option>
-              <option value="all-time">all-time stats</option>
+              <option value="2026" selected>2026 球季</option>
+              <option value="2027">2027 球季</option>
+              <option value="all-time">生涯</option>
             </select>
             <svg class="w-3.5 h-3.5 text-amber-300 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
@@ -135,7 +135,7 @@
         <!-- 搜尋與達標篩選 -->
         <div class="flex flex-wrap items-center gap-3">
           <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-100 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-200/70 transition">
-            <input type="checkbox" id="qualifiedOnlyToggle" onchange="renderStatsTable()" class="rounded text-nctu focus:ring-nctu w-4 h-4" />
+            <input type="checkbox" id="qualifiedOnlyToggle" onchange="renderStatsSection()" class="rounded text-nctu focus:ring-nctu w-4 h-4" />
             <span>僅顯示達標球員 (PA≥20 / IP≥10)</span>
           </label>
 
@@ -224,17 +224,17 @@
     // 各球季對應的 Google 試算表工作表分頁名稱（2026 stats / 2027 stats / all-time stats）
     const SEASONS_CONFIG = {
       '2026': {
-        label: '2026 stats',
+        label: '2026 球季',
         sheetName: '2026 stats',
         gid: '741514291',
       },
       '2027': {
-        label: '2027 stats',
+        label: '2027 球季',
         sheetName: '2027 stats',
         gid: '',
       },
       'all-time': {
-        label: 'all-time stats',
+        label: '生涯',
         sheetName: 'all-time stats',
         gid: '',
       },
@@ -587,23 +587,43 @@
       let candidateMetrics = [];
 
       if (APP_CONFIG.currentCategory === 'pitching') {
-        // 投球排行榜追蹤：投球局數 (IP)、WHIP 與 AM欄觸身球王 (HB) 排名
+        // 投球排行榜追蹤：貢獻 Ranking (IP)、WHIP Ranking 與控球王 (HB) 排名
         if (ipCol) candidateMetrics.push({
-          label: `投球局數王`,
+          label: '貢獻 Ranking',
           colObj: ipCol,
           sortKey: APP_CONFIG.isLive ? '_total_outs' : ipCol.key,
           asc: false,
           icon: '⏱️',
           fmt: (v, row) => APP_CONFIG.isLive && row?._formatted_ip ? `${row._formatted_ip} 局` : `${Number(v).toFixed(1)} 局`
         });
-        if (whipCol) candidateMetrics.push({ label: `每局被上壘率王 (${whipCol.label})`, colObj: whipCol, asc: true, icon: '🎯', fmt: v => Number(v).toFixed(2) });
-        if (hbpCol) candidateMetrics.push({ label: `觸身球王 (${hbpCol.label || 'HB'})`, colObj: hbpCol, asc: false, icon: '💥', fmt: v => `${v} 次` });
+        if (whipCol) candidateMetrics.push({ label: 'WHIP Ranking', colObj: whipCol, asc: true, icon: '🎯', fmt: v => Number(v).toFixed(2) });
+        if (hbpCol) candidateMetrics.push({ label: '控球王', colObj: hbpCol, asc: false, icon: '💥', fmt: v => `${v} 次` });
       } else {
-        // 打擊排行榜追蹤：打擊率 (AVG)、D欄打者打席數 (PA)、OPS 排名
-        if (avgCol) candidateMetrics.push({ label: `打擊率王 (${avgCol.label})`, colObj: avgCol, asc: false, icon: '👑', fmt: v => Number(v).toFixed(3).replace(/^0/, '') });
-        if (batterPaCol) candidateMetrics.push({ label: `打席數王 (${batterPaCol.label})`, colObj: batterPaCol, asc: false, icon: '🏏', fmt: v => `${v} PA` });
-        if (opsCol) candidateMetrics.push({ label: `攻擊指數王 (${opsCol.label})`, colObj: opsCol, asc: false, icon: '🚀', fmt: v => Number(v).toFixed(3) });
+        // 打擊排行榜追蹤：AVG Ranking、PA Ranking、OPS Ranking
+        if (avgCol) candidateMetrics.push({ label: 'AVG Ranking', colObj: avgCol, asc: false, icon: '👑', fmt: v => Number(v).toFixed(3).replace(/^0/, '') });
+        if (batterPaCol) candidateMetrics.push({ label: 'PA Ranking', colObj: batterPaCol, asc: false, icon: '🏏', fmt: v => `${v} PA` });
+        if (opsCol) candidateMetrics.push({ label: 'OPS Ranking', colObj: opsCol, asc: false, icon: '🚀', fmt: v => Number(v).toFixed(3) });
       }
+
+      const qualifiedOnly = document.getElementById('qualifiedOnlyToggle')?.checked;
+      const baseRows = qualifiedOnly
+        ? rows.filter(row => {
+            if (APP_CONFIG.currentCategory === 'batting' && batterPaCol) {
+              const pa = Number(row[batterPaCol.key] ?? -1);
+              return !(pa >= 0 && pa < 20);
+            }
+            if (APP_CONFIG.currentCategory === 'pitching' && ipCol) {
+              if (APP_CONFIG.isLive) {
+                return (row._total_outs ?? 0) >= 30;
+              }
+              const rawIp = Number(row[ipCol.key] ?? -1);
+              const whole = Math.floor(rawIp);
+              const outs = Math.round((rawIp - whole) * 10);
+              return whole * 3 + outs >= 30;
+            }
+            return true;
+          })
+        : rows;
 
       const nameCol = cols.find(c => c.label.includes('球員') || c.label.includes('姓名') || c.label.includes('Name')) || cols[1] || cols[0];
       const jerseyCol = cols.find(c => c.label.includes('背號') || c.label.includes('#'));
@@ -613,7 +633,7 @@
           if (!m.colObj) return '';
           const key = m.colObj.key;
           const sKey = m.sortKey || key;
-          const valid = rows.filter(r => r[sKey] !== '' && r[sKey] !== null && !isNaN(Number(r[sKey])));
+          const valid = baseRows.filter(r => r[sKey] !== '' && r[sKey] !== null && !isNaN(Number(r[sKey])));
           const activeValid = valid.filter(r => {
             const hasIP = APP_CONFIG.isLive ? (r._total_outs > 0) : (ipCol && Number(r[ipCol.key]) > 0);
             if (whipCol && key === whipCol.key && !hasIP) return false;
