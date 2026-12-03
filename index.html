@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NCTUOB 交大校友棒球隊｜數據統計</title>
+  <meta name="description" content="大專校友棒球聯盟 CABL｜NCTUOB 交大校友棒球隊即時數據查詢、打擊與投球排行榜。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="NCTUOB 交大校友棒球隊｜數據統計" />
+  <meta property="og:description" content="大專校友棒球聯盟 CABL｜NCTUOB 交大校友棒球隊即時數據查詢、打擊與投球排行榜。" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -99,18 +103,8 @@
     </div>
   </header>
 
-  <!-- 提示橫幅（若處於離線展示模式時顯示權限設定說明） -->
-  <div id="demoAlertBanner" class="hidden bg-amber-50 border-b border-amber-200 text-amber-900">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-      <div class="flex items-start sm:items-center gap-2">
-        <span class="text-base">💡</span>
-        <span>目前顯示為<strong>範例展示資料</strong>（因瀏覽器安全限制或試算表尚未開啟公開檢視）。若要即時讀取真實資料，請至 Google 試算表右上角點擊「共用」➔ 設為<strong>「知道連結的任何人皆可檢視」</strong>，並點擊重新整理。</span>
-      </div>
-      <button onclick="loadLiveSheetData()" class="shrink-0 px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition self-start sm:self-auto">
-        重新連線試算表
-      </button>
-    </div>
-  </div>
+  <!-- 提示橫幅（若處於離線展示模式時由 JS 動態填入說明，避免社群軟體連結預覽誤抓） -->
+  <div id="demoAlertBanner" class="hidden bg-amber-50 border-b border-amber-200 text-amber-900"></div>
 
   <!-- 主要內容區 -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -429,11 +423,36 @@
         console.warn(`${seasonInfo.label} 即時讀取失敗，自動切換為內建範例資料模式：`, err.message);
         APP_CONFIG.isLive = false;
         APP_CONFIG.teamTotalRow = DEMO_TEAM_TOTAL;
-        document.getElementById('demoAlertBanner').classList.remove('hidden');
+        showDemoAlertBanner();
         updateConnectionStatus('demo', `${seasonInfo.label} (範例模式)`);
         updateTimestamp();
         switchDataCategory(APP_CONFIG.currentCategory);
       }
+    }
+
+    function showDemoAlertBanner() {
+      const banner = document.getElementById('demoAlertBanner');
+      if (!banner) return;
+      const wrapper = document.createElement('div');
+      wrapper.className = 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs';
+
+      const msgWrap = document.createElement('div');
+      msgWrap.className = 'flex items-start sm:items-center gap-2';
+      const iconSpan = document.createElement('span');
+      iconSpan.className = 'text-base';
+      iconSpan.textContent = '💡';
+      const textSpan = document.createElement('span');
+      textSpan.textContent = '目前顯示為範例展示資料（因瀏覽器安全限制或試算表尚未開啟公開檢視）。若要即時讀取真實資料，請至 Google 試算表右上角點擊「共用」➔ 設為「知道連結的任何人皆可檢視」，並點擊重新整理。';
+      msgWrap.append(iconSpan, textSpan);
+
+      const retryBtn = document.createElement('button');
+      retryBtn.className = 'shrink-0 px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition self-start sm:self-auto';
+      retryBtn.textContent = '重新連線試算表';
+      retryBtn.addEventListener('click', loadLiveSheetData);
+
+      wrapper.append(msgWrap, retryBtn);
+      banner.replaceChildren(wrapper);
+      banner.classList.remove('hidden');
     }
 
     function updateConnectionStatus(state, text) {
