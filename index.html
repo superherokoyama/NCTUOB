@@ -669,37 +669,58 @@
           const first = top3[0];
           const firstJersey = jerseyCol && first[jerseyCol.key] ? `#${first[jerseyCol.key]} ` : '';
 
-          return `
-            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col justify-between hover:border-nctu/40 transition">
-              <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-extrabold text-nctu uppercase tracking-wider">${m.icon} ${m.label}</span>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">TOP 1</span>
-              </div>
-              <div class="flex items-baseline justify-between border-b border-slate-100 pb-3 mb-2.5">
-                <div class="font-black text-lg text-slate-900">${firstJersey}${first[nameCol.key] || '--'}</div>
-                <div class="text-2xl font-black text-nctu">${m.fmt(first[key], first)}</div>
-              </div>
-              <div class="space-y-1.5 text-xs">
-                ${top3
-                  .slice(1)
-                  .map((p, idx) => {
-                    const jStr = jerseyCol && p[jerseyCol.key] ? `#${p[jerseyCol.key]} ` : '';
-                    return `
-                      <div class="flex items-center justify-between text-slate-600">
-                        <span><strong class="text-slate-400 mr-1">${idx + 2}.</strong>${jStr}${p[nameCol.key]}</span>
-                        <span class="font-bold text-slate-800">${m.fmt(p[key], p)}</span>
-                      </div>
-                    `;
-                  })
-                  .join('')}
-              </div>
-            </div>
-          `;
+          const card = document.createElement('div');
+          card.className = 'bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col justify-between hover:border-nctu/40 transition';
+
+          const headerDiv = document.createElement('div');
+          headerDiv.className = 'flex items-center justify-between mb-3';
+          const titleSpan = document.createElement('span');
+          titleSpan.className = 'text-xs font-extrabold text-nctu uppercase tracking-wider';
+          titleSpan.textContent = `${m.icon} ${m.label}`;
+          const badgeSpan = document.createElement('span');
+          badgeSpan.className = 'text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800';
+          badgeSpan.textContent = 'TOP 1';
+          headerDiv.append(titleSpan, badgeSpan);
+
+          const topDiv = document.createElement('div');
+          topDiv.className = 'flex items-baseline justify-between border-b border-slate-100 pb-3 mb-2.5';
+          const nameDiv = document.createElement('div');
+          nameDiv.className = 'font-black text-lg text-slate-900';
+          nameDiv.textContent = `${firstJersey}${first[nameCol.key] || '--'}`;
+          const valDiv = document.createElement('div');
+          valDiv.className = 'text-2xl font-black text-nctu';
+          valDiv.textContent = m.fmt(first[key], first);
+          topDiv.append(nameDiv, valDiv);
+
+          const listDiv = document.createElement('div');
+          listDiv.className = 'space-y-1.5 text-xs';
+          top3.slice(1).forEach((p, idx) => {
+            const jStr = jerseyCol && p[jerseyCol.key] ? `#${p[jerseyCol.key]} ` : '';
+            const rowItem = document.createElement('div');
+            rowItem.className = 'flex items-center justify-between text-slate-600';
+
+            const leftSpan = document.createElement('span');
+            const rankStrong = document.createElement('strong');
+            rankStrong.className = 'text-slate-400 mr-1';
+            rankStrong.textContent = `${idx + 2}.`;
+            leftSpan.appendChild(rankStrong);
+            leftSpan.appendChild(document.createTextNode(`${jStr}${p[nameCol.key] || ''}`));
+
+            const rightSpan = document.createElement('span');
+            rightSpan.className = 'font-bold text-slate-800';
+            rightSpan.textContent = m.fmt(p[key], p);
+
+            rowItem.append(leftSpan, rightSpan);
+            listDiv.appendChild(rowItem);
+          });
+
+          card.append(headerDiv, topDiv, listDiv);
+          return card;
         })
         .filter(Boolean);
 
       container.className = `grid grid-cols-1 sm:grid-cols-2 ${cardsHtml.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`;
-      container.innerHTML = cardsHtml.join('');
+      container.replaceChildren(...cardsHtml);
     }
 
     function renderStatsTable() {
@@ -758,120 +779,153 @@
       document.getElementById('playerCountBadge').textContent = `${filtered.length} 位球員`;
 
       const thead = document.getElementById('statsTableHead');
-      thead.innerHTML = `
-        <tr>
-          ${cols
-            .map((c, idx) => {
-              const isSorted = APP_CONFIG.sortCol === c.key;
-              const sortIcon = isSorted ? (APP_CONFIG.sortAsc ? ' ▲' : ' ▼') : '';
-              let stickyClass = '';
-              if (idx === 0) {
-                stickyClass = 'sticky left-0 z-20 bg-slate-100 min-w-[64px] w-[64px]';
-              } else if (idx === 1) {
-                stickyClass = 'sticky left-[64px] z-20 bg-slate-100 sticky-col-shadow';
-              }
-              let displayHeader = c.label;
-              if (APP_CONFIG.isLive && c.index === 3 && c.label.toUpperCase() === 'PA') {
-                displayHeader = 'PA (打席)';
-              } else if (APP_CONFIG.isLive && c.index === 33 && c.label.toUpperCase() === 'PA') {
-                displayHeader = 'PA (面對打席)';
-              }
-              return `
-                <th onclick="toggleSort('${c.key.replace(/'/g, "\\'")}', '${c.label.replace(/'/g, "\\'")}')" class="px-3.5 py-3 font-extrabold cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap select-none ${stickyClass} ${isSorted ? 'text-nctu' : ''}">
-                  ${displayHeader}<span class="text-[10px]">${sortIcon}</span>
-                </th>
-              `;
-            })
-            .join('')}
-        </tr>
-      `;
+      const headRow = document.createElement('tr');
+      cols.forEach((c, idx) => {
+        const isSorted = APP_CONFIG.sortCol === c.key;
+        const sortIcon = isSorted ? (APP_CONFIG.sortAsc ? ' ▲' : ' ▼') : '';
+        let stickyClass = '';
+        if (idx === 0) {
+          stickyClass = 'sticky left-0 z-20 bg-slate-100 min-w-[64px] w-[64px]';
+        } else if (idx === 1) {
+          stickyClass = 'sticky left-[64px] z-20 bg-slate-100 sticky-col-shadow';
+        }
+        let displayHeader = c.label;
+        if (APP_CONFIG.isLive && c.index === 3 && c.label.toUpperCase() === 'PA') {
+          displayHeader = 'PA (打席)';
+        } else if (APP_CONFIG.isLive && c.index === 33 && c.label.toUpperCase() === 'PA') {
+          displayHeader = 'PA (面對打席)';
+        }
+
+        const th = document.createElement('th');
+        th.className = `px-3.5 py-3 font-extrabold cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap select-none ${stickyClass} ${isSorted ? 'text-nctu' : ''}`;
+        th.addEventListener('click', () => toggleSort(c.key, c.label));
+        th.appendChild(document.createTextNode(displayHeader));
+
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'text-[10px]';
+        iconSpan.textContent = sortIcon;
+        th.appendChild(iconSpan);
+
+        headRow.appendChild(th);
+      });
+      thead.replaceChildren(headRow);
 
       const tbody = document.getElementById('statsTableBody');
+      const bodyFragment = document.createDocumentFragment();
+
       if (filtered.length === 0 && !totalRow) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="${cols.length}" class="px-6 py-12 text-center text-slate-400">
-              找不到符合條件的球員數據，請嘗試清除搜尋關鍵字或取消「僅顯示達標球員」。
-            </td>
-          </tr>
-        `;
+        const emptyTr = document.createElement('tr');
+        const emptyTd = document.createElement('td');
+        emptyTd.colSpan = cols.length;
+        emptyTd.className = 'px-6 py-12 text-center text-slate-400';
+        emptyTd.textContent = '找不到符合條件的球員數據，請嘗試清除搜尋關鍵字或取消「僅顯示達標球員」。';
+        emptyTr.appendChild(emptyTd);
+        bodyFragment.appendChild(emptyTr);
+        tbody.replaceChildren(bodyFragment);
         return;
       }
 
-      const playerRowsHtml = filtered
-        .map(row => {
-          const encodedRow = encodeURIComponent(JSON.stringify(row));
-          return `
-            <tr onclick="openPlayerModal('${encodedRow}')" class="hover:bg-orange-50/70 cursor-pointer transition group">
-              ${cols
-                .map((c, cIdx) => {
-                  const rawVal = row[c.key];
-                  const formatted = c.isUnifiedIP ? (rawVal || '0.0') : formatCellDisplay(c.label, rawVal);
-                  let stickyClass = '';
-                  if (cIdx === 0) {
-                    stickyClass = 'sticky left-0 z-10 bg-white group-hover:bg-orange-50 font-bold text-slate-900 min-w-[64px] w-[64px]';
-                  } else if (cIdx === 1) {
-                    stickyClass = 'sticky left-[64px] z-10 bg-white group-hover:bg-orange-50 font-bold text-slate-900 sticky-col-shadow';
-                  }
-                  const isKeyMetric = c.isUnifiedIP || ['打擊率', 'AVG', 'OPS', 'PA', '打席', '局數', 'IP', 'WHIP'].includes(c.label.trim().toUpperCase()) || c.label.toUpperCase().includes('OPS+');
-                  const highlightClass = isKeyMetric ? 'font-extrabold text-nctu' : 'text-slate-700';
-                  return `<td class="px-3.5 py-3 whitespace-nowrap ${stickyClass} ${highlightClass}">${formatted}</td>`;
-                })
-                .join('')}
-            </tr>
-          `;
-        })
-        .join('');
+      filtered.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-orange-50/70 cursor-pointer transition group';
+        tr.addEventListener('click', () => openPlayerModal(row));
 
-      let teamTotalHtml = '';
+        cols.forEach((c, cIdx) => {
+          const rawVal = row[c.key];
+          let stickyClass = '';
+          if (cIdx === 0) {
+            stickyClass = 'sticky left-0 z-10 bg-white group-hover:bg-orange-50 font-bold text-slate-900 min-w-[64px] w-[64px]';
+          } else if (cIdx === 1) {
+            stickyClass = 'sticky left-[64px] z-10 bg-white group-hover:bg-orange-50 font-bold text-slate-900 sticky-col-shadow';
+          }
+          const isKeyMetric = c.isUnifiedIP || ['打擊率', 'AVG', 'OPS', 'PA', '打席', '局數', 'IP', 'WHIP'].includes(c.label.trim().toUpperCase()) || c.label.toUpperCase().includes('OPS+');
+          const highlightClass = isKeyMetric ? 'font-extrabold text-nctu' : 'text-slate-700';
+
+          const td = document.createElement('td');
+          td.className = `px-3.5 py-3 whitespace-nowrap ${stickyClass} ${highlightClass}`;
+          if (c.isUnifiedIP) {
+            td.textContent = rawVal || '0.0';
+          } else {
+            appendFormattedCell(td, c.label, rawVal, false);
+          }
+          tr.appendChild(td);
+        });
+
+        bodyFragment.appendChild(tr);
+      });
+
       if (totalRow) {
-        teamTotalHtml = `
-          <tr class="bg-nctu-soft/90 border-t-2 border-nctu font-extrabold text-slate-900">
-            ${cols
-              .map((c, cIdx) => {
-                const rawVal = totalRow[c.key];
-                const formatted = cIdx === 0 && (rawVal === '' || rawVal === null || rawVal === undefined)
-                  ? '<span class="text-slate-400 font-normal">-</span>'
-                  : (c.isUnifiedIP ? (rawVal || '0.0') : formatCellDisplay(c.label, rawVal, true));
-                let stickyClass = '';
-                if (cIdx === 0) {
-                  stickyClass = 'sticky left-0 z-10 bg-orange-100 text-nctu font-black min-w-[64px] w-[64px]';
-                } else if (cIdx === 1) {
-                  stickyClass = 'sticky left-[64px] z-10 bg-orange-100 text-nctu font-black sticky-col-shadow';
-                }
-                return `<td class="px-3.5 py-3.5 whitespace-nowrap ${stickyClass}">${formatted}</td>`;
-              })
-              .join('')}
-          </tr>
-        `;
+        const totalTr = document.createElement('tr');
+        totalTr.className = 'bg-nctu-soft/90 border-t-2 border-nctu font-extrabold text-slate-900';
+
+        cols.forEach((c, cIdx) => {
+          const rawVal = totalRow[c.key];
+          let stickyClass = '';
+          if (cIdx === 0) {
+            stickyClass = 'sticky left-0 z-10 bg-orange-100 text-nctu font-black min-w-[64px] w-[64px]';
+          } else if (cIdx === 1) {
+            stickyClass = 'sticky left-[64px] z-10 bg-orange-100 text-nctu font-black sticky-col-shadow';
+          }
+
+          const td = document.createElement('td');
+          td.className = `px-3.5 py-3.5 whitespace-nowrap ${stickyClass}`;
+          if (cIdx === 0 && (rawVal === '' || rawVal === null || rawVal === undefined)) {
+            const dashSpan = document.createElement('span');
+            dashSpan.className = 'text-slate-400 font-normal';
+            dashSpan.textContent = '-';
+            td.appendChild(dashSpan);
+          } else if (c.isUnifiedIP) {
+            td.textContent = rawVal || '0.0';
+          } else {
+            appendFormattedCell(td, c.label, rawVal, true);
+          }
+          totalTr.appendChild(td);
+        });
+
+        bodyFragment.appendChild(totalTr);
       }
 
-      tbody.innerHTML = playerRowsHtml + teamTotalHtml;
+      tbody.replaceChildren(bodyFragment);
     }
 
-    function formatCellDisplay(header, val, isTotalRow = false) {
-      if (val === null || val === undefined || val === '') return '<span class="text-slate-300">-</span>';
+    function appendFormattedCell(container, header, val, isTotalRow = false) {
+      if (val === null || val === undefined || val === '') {
+        const emptySpan = document.createElement('span');
+        emptySpan.className = 'text-slate-300';
+        emptySpan.textContent = '-';
+        container.appendChild(emptySpan);
+        return;
+      }
       const cleanHeader = header.trim().toUpperCase();
       const numVal = Number(val);
 
       if (!isNaN(numVal) && String(val).trim() !== '') {
         if (cleanHeader.includes('OPS+')) {
-          return numVal.toFixed(1);
+          container.textContent = numVal.toFixed(1);
+          return;
         }
         if (['打擊率', 'AVG', '上壘率', 'OBP', '長打率', 'SLG', 'OPS'].includes(header.trim())) {
-          return numVal.toFixed(3);
+          container.textContent = numVal.toFixed(3);
+          return;
         }
         if (['防禦率', 'ERA', 'WHIP'].includes(cleanHeader)) {
-          return numVal.toFixed(2);
+          container.textContent = numVal.toFixed(2);
+          return;
         }
       }
       if (header.includes('背號')) {
+        const badge = document.createElement('span');
         if (isTotalRow) {
-          return `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-nctu text-white text-xs font-black">${val}</span>`;
+          badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md bg-nctu text-white text-xs font-black';
+          badge.textContent = String(val);
+        } else {
+          badge.className = 'inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono text-xs font-bold';
+          badge.textContent = `#${val}`;
         }
-        return `<span class="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono text-xs font-bold">#${val}</span>`;
+        container.appendChild(badge);
+        return;
       }
-      return val;
+      container.textContent = String(val);
     }
 
     function toggleSort(colKey, colLabel) {
@@ -888,8 +942,10 @@
     // =========================================================================
     // 5. 球員戰力卡彈窗控制
     // =========================================================================
-    function openPlayerModal(encodedRow) {
-      const row = JSON.parse(decodeURIComponent(encodedRow));
+    function openPlayerModal(rowOrEncoded) {
+      const row = typeof rowOrEncoded === 'string'
+        ? JSON.parse(decodeURIComponent(rowOrEncoded))
+        : rowOrEncoded;
       const { cols } = getActiveDataset();
       const nameCol = cols.find(c => c.label.includes('球員') || c.label.includes('姓名')) || cols[1] || cols[0];
       const jerseyCol = cols.find(c => c.label.includes('背號'));
@@ -902,25 +958,34 @@
       const body = document.getElementById('modalStatsBody');
       const statCols = cols.filter(c => c.key !== nameCol?.key && c.key !== jerseyCol?.key && c.key !== posCol?.key);
 
-      body.innerHTML = `
-        <div class="grid grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1">
-          ${statCols
-            .map(c => {
-              let labelText = c.label;
-              if (APP_CONFIG.isLive && c.index === 3 && c.label.toUpperCase() === 'PA') labelText = 'PA (打席)';
-              if (APP_CONFIG.isLive && c.index === 33 && c.label.toUpperCase() === 'PA') labelText = 'PA (面對打席)';
-              const displayVal = c.isUnifiedIP ? (row[c.key] || '0.0') : formatCellDisplay(c.label, row[c.key]);
-              return `
-                <div class="bg-slate-50 border border-slate-100 rounded-xl p-2.5 text-center">
-                  <div class="text-[11px] font-semibold text-slate-400 mb-0.5">${labelText}</div>
-                  <div class="text-base font-black text-slate-800">${displayVal}</div>
-                </div>
-              `;
-            })
-            .join('')}
-        </div>
-      `;
+      const gridDiv = document.createElement('div');
+      gridDiv.className = 'grid grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1';
 
+      statCols.forEach(c => {
+        let labelText = c.label;
+        if (APP_CONFIG.isLive && c.index === 3 && c.label.toUpperCase() === 'PA') labelText = 'PA (打席)';
+        if (APP_CONFIG.isLive && c.index === 33 && c.label.toUpperCase() === 'PA') labelText = 'PA (面對打席)';
+
+        const cellCard = document.createElement('div');
+        cellCard.className = 'bg-slate-50 border border-slate-100 rounded-xl p-2.5 text-center';
+
+        const labelDiv = document.createElement('div');
+        labelDiv.className = 'text-[11px] font-semibold text-slate-400 mb-0.5';
+        labelDiv.textContent = labelText;
+
+        const valDiv = document.createElement('div');
+        valDiv.className = 'text-base font-black text-slate-800';
+        if (c.isUnifiedIP) {
+          valDiv.textContent = row[c.key] || '0.0';
+        } else {
+          appendFormattedCell(valDiv, c.label, row[c.key], false);
+        }
+
+        cellCard.append(labelDiv, valDiv);
+        gridDiv.appendChild(cellCard);
+      });
+
+      body.replaceChildren(gridDiv);
       document.getElementById('playerModal').classList.remove('hidden');
     }
 
