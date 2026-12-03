@@ -463,6 +463,19 @@
         if (APP_CONFIG.currentCategory === 'pitching') {
           const pitchers = APP_CONFIG.liveRows.filter(r => (r._total_outs ?? 0) > 0);
           if (pitchers.length > 0) filteredByCategory = pitchers;
+        } else {
+          // 打擊排行榜同樣過濾掉沒有出賽或打席紀錄的球員
+          const gCol = selectedCols.find(c => c.label.includes('出賽') || c.label.toUpperCase() === 'G' || c.label.toUpperCase() === 'GP');
+          const paCol = selectedCols.find(c => c.index === 3) || selectedCols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA');
+          const abCol = selectedCols.find(c => c.label.includes('打數') || c.label.toUpperCase() === 'AB');
+
+          const batters = APP_CONFIG.liveRows.filter(r => {
+            const hasG = gCol && r[gCol.key] !== '' && r[gCol.key] !== null && Number(r[gCol.key]) > 0;
+            const hasPA = paCol && r[paCol.key] !== '' && r[paCol.key] !== null && Number(r[paCol.key]) > 0;
+            const hasAB = abCol && r[abCol.key] !== '' && r[abCol.key] !== null && Number(r[abCol.key]) > 0;
+            return hasG || hasPA || hasAB;
+          });
+          if (batters.length > 0) filteredByCategory = batters;
         }
 
         return {
