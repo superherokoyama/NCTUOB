@@ -89,6 +89,7 @@
           <label for="seasonSelect" class="text-xs font-bold text-orange-100 whitespace-nowrap">選擇球季：</label>
           <div class="relative">
             <select id="seasonSelect" onchange="switchSeason(this.value)" class="appearance-none bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-xs pl-3 pr-7 py-1.5 rounded-lg shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-white transition">
+              <option value="2024">2024 球季</option>
               <option value="2025">2025 球季</option>
               <option value="2026" selected>2026 球季</option>
               <option value="2027">2027 球季</option>
@@ -213,8 +214,13 @@
   <script>
     const MAX_ALLOWED_COLS = 51; // 讀取 A 欄 ~ AY 欄 (index 0 ~ 50，包含生涯專用 AV/AW/AX/AY 欄位)
 
-    // 各球季對應的 Google 試算表工作表分頁名稱（2025 stats / 2026 stats / 2027 stats / all-time stats）
+    // 各球季對應的 Google 試算表工作表分頁名稱（2024 stats / 2025 stats / 2026 stats / 2027 stats / all-time stats）
     const SEASONS_CONFIG = {
+      '2024': {
+        label: '2024 球季',
+        sheetName: '2024 stats',
+        gid: '',
+      },
       '2025': {
         label: '2025 球季',
         sheetName: '2025 stats',
@@ -239,7 +245,7 @@
 
     const APP_CONFIG = {
       sheetId: '1Z1zCZ--8l6APwtH2gJLBMjcEZcPu1BFTsIpxevEyhaA',
-      currentSeason: '2026', // '2025' | '2026' | '2027' | 'all-time'
+      currentSeason: '2026', // '2024' | '2025' | '2026' | '2027' | 'all-time'
       currentCategory: 'batting', // 'batting' | 'pitching'
       sortCol: null,
       sortAsc: false,
