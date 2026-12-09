@@ -1043,7 +1043,8 @@
           if (v < targetVal) worseCount++;
         }
       });
-      return Math.round((worseCount / (populationVals.length - 1)) * 99);
+      const rawPr = Math.round((worseCount / (populationVals.length - 1)) * 99);
+      return Math.max(0, Math.min(99, rawPr));
     }
 
     function openPlayerModal(row) {
@@ -1205,7 +1206,7 @@
             return NaN;
           }
           const raw = r[m.col.key];
-          if (raw === '' || raw === null || raw !== undefined && isNaN(Number(raw))) return NaN;
+          if (raw === '' || raw === null || raw === undefined || isNaN(Number(raw))) return NaN;
           return Number(raw);
         };
 
