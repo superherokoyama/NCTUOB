@@ -18,13 +18,15 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+            mono: ['Calibri', 'Carlito', 'Segoe UI', 'Inter', 'sans-serif'],
+            num: ['Calibri', 'Carlito', 'Segoe UI', 'Inter', 'sans-serif'],
           },
           colors: {
             nctu: {
-              DEFAULT: '#EA580C', // 活力棒球橘 (orange-600)
-              dark: '#9A3412',    // 深橘紅 (orange-800)
-              light: '#F97316',   // 亮橘色 (orange-500)
-              soft: '#FFF7ED',    // 柔和淺橘底 (orange-50)
+              DEFAULT: '#EA580C',
+              dark: '#9A3412',
+              light: '#F97316',
+              soft: '#FFF7ED',
             },
           },
         },
@@ -62,15 +64,31 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-lg sm:text-xl font-black tracking-tight">NCTUOB 交大校友棒球隊</h1>
-            <span class="hidden sm:inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-900 text-amber-300">Stats Hub</span>
+            <span class="hidden sm:inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-300 text-slate-900">Stats Hub</span>
           </div>
           <p class="text-xs text-orange-100">大專校友棒球聯盟 CABL｜聯賽數據資料庫</p>
         </div>
       </div>
 
-      <!-- 資料來源狀態顯示 -->
-      <div class="flex items-center gap-2">
-        <div id="connectionBadge" class="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-white/15 border border-white/25">
+      <!-- 多球季下拉選單與連線狀態 -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="relative flex items-center">
+          <label for="seasonSelect" class="sr-only">選擇球季</label>
+          <select id="seasonSelect" onchange="switchSeason(this.value)" class="appearance-none bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-bold pl-3.5 pr-8 py-1.5 rounded-full border border-white/25 focus:outline-none focus:ring-2 focus:ring-amber-300 cursor-pointer transition">
+            <option value="all-time" class="text-slate-900 font-bold" selected>生涯</option>
+            <option value="2027" class="text-slate-900 font-bold">2027 球季</option>
+            <option value="2026" class="text-slate-900 font-bold">2026 球季</option>
+            <option value="2025" class="text-slate-900 font-bold">2025 球季</option>
+            <option value="2024" class="text-slate-900 font-bold">2024 球季</option>
+            <option value="2023" class="text-slate-900 font-bold">2023 球季</option>
+            <option value="2022" class="text-slate-900 font-bold">2022 球季</option>
+          </select>
+          <svg class="w-4 h-4 text-white/80 pointer-events-none absolute right-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+
+        <div id="connectionBadge" class="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-white/10 border border-white/20">
           <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
           <span id="statusText">連線讀取中...</span>
         </div>
@@ -78,55 +96,31 @@
     </div>
 
     <!-- 主功能分頁切換列 -->
-    <div class="bg-nctu-dark/60 border-t border-white/15">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-2 py-2">
+    <div class="bg-nctu-dark/60 border-t border-white/10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto no-scrollbar gap-1 sm:gap-2 py-1.5">
         <div class="px-4 py-1.5 rounded-lg text-sm font-bold bg-white text-nctu shadow-sm">
           📊 隊內完整數據查詢與排行榜
-        </div>
-
-        <!-- 多球季下拉式切換選單 -->
-        <div class="flex items-center gap-2 bg-white/15 px-3 py-1 rounded-xl border border-white/20">
-          <label for="seasonSelect" class="text-xs font-bold text-orange-100 whitespace-nowrap">選擇球季：</label>
-          <div class="relative">
-            <select id="seasonSelect" onchange="switchSeason(this.value)" class="appearance-none bg-slate-900 hover:bg-slate-800 text-amber-300 font-extrabold text-xs pl-3 pr-7 py-1.5 rounded-lg shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-white transition">
-              <option value="2022">2022 球季</option>
-              <option value="2023">2023 球季</option>
-              <option value="2024">2024 球季</option>
-              <option value="2025">2025 球季</option>
-              <option value="2026">2026 球季</option>
-              <option value="2027">2027 球季</option>
-              <option value="all-time" selected>生涯</option>
-            </select>
-            <svg class="w-3.5 h-3.5 text-amber-300 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </div>
         </div>
       </div>
     </div>
   </header>
 
-  <!-- 提示橫幅（若處於離線展示模式時由 JS 動態填入說明，避免社群軟體連結預覽誤抓） -->
+  <!-- 提示橫幅容器（僅在離線時由 JS 動態填入說明，避免靜態文字被搜尋或社群爬蟲擷取） -->
   <div id="demoAlertBanner" class="hidden bg-amber-50 border-b border-amber-200 text-amber-900"></div>
 
   <!-- 主要內容區 -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-
-    <!-- =================================================================== -->
-    <!-- 數據查詢與排行榜 (Stats & Leaderboard)                                -->
-    <!-- =================================================================== -->
     <section id="view-stats" class="space-y-6">
 
       <!-- 類別切換與搜尋控制列 -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <!-- 資料表工作表切換 -->
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">數據類別：</span>
           <button onclick="switchDataCategory('batting')" id="catBtn-batting" class="cat-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-nctu text-white shadow-sm transition">
-            🏏 打擊排行榜 
+            🏏 打擊排行榜
           </button>
           <button onclick="switchDataCategory('pitching')" id="catBtn-pitching" class="cat-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-            🔥 投球排行榜 
+            🔥 投球排行榜
           </button>
         </div>
 
@@ -147,7 +141,7 @@
       </div>
 
       <!-- 團隊核心指標亮點卡片 -->
-      <div id="leadersHighlightGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div id="leadersHighlightGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <!-- 由 JS 動態生成前三名排行榜卡片 -->
       </div>
 
@@ -158,7 +152,7 @@
             <h2 id="tableTitle" class="font-bold text-slate-800 text-base">隊內完整數據總覽</h2>
             <span id="playerCountBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-nctu-soft text-nctu">0 位球員</span>
           </div>
-          <p class="text-xs text-slate-500">💡 點擊表頭欄位可切換高低排序；點擊球員列可查看個人戰力卡</p>
+          <p class="text-xs text-slate-500">💡 點擊表頭欄位可切換高低排序；點擊球員列可查看個人戰力卡與 PR 值</p>
         </div>
 
         <div class="overflow-x-auto relative">
@@ -173,7 +167,6 @@
         </div>
       </div>
     </section>
-
   </main>
 
   <!-- 頁尾 -->
@@ -182,178 +175,154 @@
       <div class="flex items-center gap-2">
         <span class="font-bold text-nctu">NCTUOB 交大校友棒球隊</span>
         <span>•</span>
-        <span id="footerSheetSource">資料直連 Google 試算表 (all-time stats)</span>
+        <span id="footerSheetInfo">資料直連 Google 試算表 (all-time stats)</span>
       </div>
       <div id="lastUpdatedFooter">最後同步時間：--</div>
     </div>
   </footer>
 
   <!-- =================================================================== -->
-  <!-- 球員個人戰力卡彈窗 (Player Profile Modal)                             -->
+  <!-- 球員個人戰力卡彈窗 (Player Profile Modal with Baseball Savant PR)    -->
   <!-- =================================================================== -->
   <div id="playerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="closePlayerModal(event)">
     <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-100 transform transition-all" onclick="event.stopPropagation()">
       <div class="bg-gradient-to-br from-nctu-dark via-nctu to-nctu-light p-6 text-white relative">
         <button onclick="closePlayerModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/15 hover:bg-white/30 flex items-center justify-center text-white transition">✕</button>
         <div class="flex items-center gap-4">
-          <div id="modalJerseyBadge" class="w-16 h-16 rounded-2xl bg-white text-nctu font-black text-2xl flex items-center justify-center shadow-md shrink-0">
-            --
+          <div id="modalJerseyBadge" class="w-16 h-16 rounded-2xl bg-white text-nctu font-num font-black text-3xl flex items-center justify-center shadow-md shrink-0">
+            #37
           </div>
           <div>
-            <span id="modalPosTag" class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-300 mb-1">球員資料</span>
-            <h3 id="modalPlayerName" class="text-2xl font-black tracking-tight">--</h3>
+            <span id="modalPosTag" class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-900 mb-1">主力先發</span>
+            <h3 id="modalPlayerName" class="text-2xl font-black tracking-tight">球員姓名</h3>
             <p id="modalSubInfo" class="text-xs text-orange-100 mt-0.5">NCTUOB 交大校友棒球隊</p>
           </div>
         </div>
       </div>
-      <div id="modalStatsBody" class="p-6 space-y-4">
-        <!-- JS 動態填入該球員各項數據與進度條 -->
+      <div id="modalStatsBody" class="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        <!-- JS 動態填入精簡基礎數據與 Baseball Savant PR 進度條 -->
       </div>
     </div>
   </div>
 
   <!-- 核心應用程式邏輯 -->
   <script>
-    const MAX_ALLOWED_COLS = 51; // 讀取 A 欄 ~ AY 欄 (index 0 ~ 50，包含生涯專用 AV/AW/AX/AY 欄位)
+    // =========================================================================
+    // 1. 全域狀態與球季設定 (讀取 A 欄 ~ AY 欄，共 51 欄)
+    // =========================================================================
+    const MAX_ALLOWED_COLS = 51; // A 欄 (0) ~ AY 欄 (50)
 
-    // 各球季對應的 Google 試算表工作表分頁名稱（2022 stats / 2023 stats / 2024 stats / 2025 stats / 2026 stats / 2027 stats / all-time stats）
     const SEASONS_CONFIG = {
-      '2022': {
-        label: '2022 球季',
-        sheetName: '2022 stats',
-        gid: '',
-      },
-      '2023': {
-        label: '2023 球季',
-        sheetName: '2023 stats',
-        gid: '',
-      },
-      '2024': {
-        label: '2024 球季',
-        sheetName: '2024 stats',
-        gid: '',
-      },
-      '2025': {
-        label: '2025 球季',
-        sheetName: '2025 stats',
-        gid: '',
-      },
-      '2026': {
-        label: '2026 球季',
-        sheetName: '2026 stats',
-        gid: '741514291',
-      },
-      '2027': {
-        label: '2027 球季',
-        sheetName: '2027 stats',
-        gid: '',
-      },
-      'all-time': {
-        label: '生涯',
-        sheetName: 'all-time stats',
-        gid: '',
-      },
+      'all-time': { label: '生涯', sheetName: 'all-time stats' },
+      '2027': { label: '2027 球季', sheetName: '2027 stats' },
+      '2026': { label: '2026 球季', sheetName: '2026 stats' },
+      '2025': { label: '2025 球季', sheetName: '2025 stats' },
+      '2024': { label: '2024 球季', sheetName: '2024 stats' },
+      '2023': { label: '2023 球季', sheetName: '2023 stats' },
+      '2022': { label: '2022 球季', sheetName: '2022 stats' },
     };
 
     const APP_CONFIG = {
       sheetId: '1Z1zCZ--8l6APwtH2gJLBMjcEZcPu1BFTsIpxevEyhaA',
-      currentSeason: 'all-time', // '2022' | '2023' | '2024' | '2025' | '2026' | '2027' | 'all-time'
+      currentSeason: 'all-time',
       currentCategory: 'batting', // 'batting' | 'pitching'
       sortCol: null,
       sortAsc: false,
       isLive: false,
       liveRows: [],
       liveHeaders: [],
-      liveColDefs: [], // 儲存包含欄位原始索引的完整定義，區分同名的 D欄(PA) 與 AH欄(PA)
-      teamTotalRow: null, // 獨立存放第 96 列整隊合計數據
+      liveColDefs: [],
+      teamTotalRow: null,
     };
 
-    // 內建範例資料（還原 OB 統計工作表結構：含隊內OPS+與整隊合計列）
+    // 內建範例資料（當試算表無法連線時的備援）
     const DEMO_BATTING = [
-      { 背號: '37', 球員: '謝旻翰', 守位: 'SS/2B', 出賽: 14, 打席: 48, 打數: 41, 安打: 17, 二安: 4, 三安: 1, 全壘打: 1, 打點: 12, 四死: 6, 三振: 5, 打擊率: 0.415, 上壘率: 0.489, 長打率: 0.634, OPS: 1.123, '隊內OPS+': 148.6 },
-      { 背號: '19', 球員: '黃國瑋', 守位: 'CF/LF', 出賽: 15, 打席: 52, 打數: 45, 安打: 18, 二安: 5, 三安: 0, 全壘打: 2, 打點: 16, 四死: 7, 三振: 6, 打擊率: 0.400, 上壘率: 0.481, 長打率: 0.644, OPS: 1.125, '隊內OPS+': 149.2 },
-      { 背號: '10', 球員: '陳冠宇', 守位: '1B/P', 出賽: 13, 打席: 44, 打數: 39, 安打: 15, 二安: 3, 三安: 0, 全壘打: 1, 打點: 14, 四死: 5, 三振: 4, 打擊率: 0.385, 上壘率: 0.455, 長打率: 0.538, OPS: 0.993, '隊內OPS+': 126.8 },
-      { 背號: '24', 球員: '林哲瑄', 守位: '3B/SS', 出賽: 12, 打席: 40, 打數: 35, 安打: 13, 二安: 3, 三安: 1, 全壘打: 0, 打點: 9, 四死: 5, 三振: 7, 打擊率: 0.371, 上壘率: 0.450, 長打率: 0.514, OPS: 0.964, '隊內OPS+': 121.5 },
-      { 背號: '8', 球員: '張志豪', 守位: 'RF/CF', 出賽: 14, 打席: 46, 打數: 42, 安打: 15, 二安: 4, 三安: 1, 全壘打: 1, 打點: 13, 四死: 4, 三振: 9, 打擊率: 0.357, 上壘率: 0.413, 長打率: 0.571, OPS: 0.984, '隊內OPS+': 124.0 },
-      { 背號: '2', 球員: '王威晨', 守位: 'C/1B', 出賽: 11, 打席: 36, 打數: 31, 安打: 11, 二安: 2, 三安: 0, 全壘打: 0, 打點: 7, 四死: 5, 三振: 3, 打擊率: 0.355, 上壘率: 0.444, 長打率: 0.419, OPS: 0.863, '隊內OPS+': 104.3 },
-      { 背號: '51', 球員: '李宗賢', 守位: '2B/3B', 出賽: 13, 打席: 42, 打數: 37, 安打: 12, 二安: 2, 三安: 0, 全壘打: 0, 打點: 8, 四死: 5, 三振: 6, 打擊率: 0.324, 上壘率: 0.405, 長打率: 0.378, OPS: 0.783, '隊內OPS+': 90.7 },
-      { 背號: '99', 球員: '周思齊', 守位: 'DH/LF', 出賽: 9, 打席: 28, 打數: 24, 安打: 8, 二安: 2, 三安: 0, 全壘打: 1, 打點: 9, 四死: 4, 三振: 4, 打擊率: 0.333, 上壘率: 0.429, 長打率: 0.542, OPS: 0.971, '隊內OPS+': 122.4 },
-      { 背號: '15', 球員: '劉基鴻', 守位: 'LF/RF', 出賽: 5, 打席: 12, 打數: 10, 安打: 4, 二安: 1, 三安: 0, 全壘打: 0, 打點: 3, 四死: 2, 三振: 2, 打擊率: 0.400, 上壘率: 0.500, 長打率: 0.500, OPS: 1.000, '隊內OPS+': 128.0 },
+      { 背號: '37', 球員: '謝旻翰', G: 42, PA: 148, AB: 126, 'ALL H': 52, '2B': 12, '3B': 3, HR: 3, RBI: 36, BB: 18, SO: 15, AVG: 0.413, OBP: 0.486, SLG: 0.627, OPS: 1.113, '隊內OPS+': 148.6 },
+      { 背號: '19', 球員: '黃國瑋', G: 45, PA: 156, AB: 135, 'ALL H': 54, '2B': 15, '3B': 0, HR: 5, RBI: 48, BB: 21, SO: 18, AVG: 0.400, OBP: 0.481, SLG: 0.622, OPS: 1.103, '隊內OPS+': 146.2 },
+      { 背號: '10', 球員: '陳冠宇', G: 39, PA: 132, AB: 117, 'ALL H': 45, '2B': 9, '3B': 0, HR: 3, RBI: 42, BB: 15, SO: 12, AVG: 0.385, OBP: 0.455, SLG: 0.538, OPS: 0.993, '隊內OPS+': 126.8 },
+      { 背號: '24', 球員: '林哲瑄', G: 36, PA: 120, AB: 105, 'ALL H': 39, '2B': 9, '3B': 3, HR: 0, RBI: 27, BB: 15, SO: 21, AVG: 0.371, OBP: 0.450, SLG: 0.514, OPS: 0.964, '隊內OPS+': 121.5 },
+      { 背號: '8', 球員: '張志豪', G: 41, PA: 138, AB: 126, 'ALL H': 45, '2B': 12, '3B': 3, HR: 2, RBI: 39, BB: 12, SO: 27, AVG: 0.357, OBP: 0.413, SLG: 0.548, OPS: 0.961, '隊內OPS+': 121.0 },
+      { 背號: '2', 球員: '王威晨', G: 33, PA: 108, AB: 93, 'ALL H': 33, '2B': 6, '3B': 0, HR: 0, RBI: 21, BB: 15, SO: 9, AVG: 0.355, OBP: 0.444, SLG: 0.419, OPS: 0.863, '隊內OPS+': 104.3 },
     ];
 
     const DEMO_TEAM_TOTAL = {
-      背號: '', 球員: '整隊合計', 守位: '-', 出賽: 15, 打席: 348, 打數: 304, 安打: 113, 二安: 26, 三安: 3, 全壘打: 6, 打點: 91, 四死: 43, 三振: 46, 打擊率: 0.372, 上壘率: 0.451, 長打率: 0.536, OPS: 0.987, '隊內OPS+': 100.0
+      背號: '', 球員: '團隊總計', G: 45, PA: 802, AB: 702, 'ALL H': 268, '2B': 63, '3B': 9, HR: 13, RBI: 213, BB: 96, SO: 102, AVG: 0.382, OBP: 0.456, SLG: 0.553, OPS: 1.009, '隊內OPS+': 100.0
     };
 
     const DEMO_PITCHING = [
-      { 背號: '18', 球員: '徐若熙', 出賽: 8, 先發: 6, 勝: 4, 敗: 1, 救援: 1, 局數: 32.0, 被安打: 24, 失分: 9, 責失: 7, 四死: 8, 觸身球: 3, 三振: 34, 防禦率: 1.53, WHIP: 1.00 },
-      { 背號: '10', 球員: '陳冠宇', 出賽: 7, 先發: 5, 勝: 3, 敗: 1, 救援: 0, 局數: 26.2, 被安打: 23, 失分: 10, 責失: 8, 四死: 7, 觸身球: 2, 三振: 25, 防禦率: 2.10, WHIP: 1.13 },
-      { 背號: '45', 球員: '古林睿煬', 出賽: 6, 先發: 4, 勝: 3, 敗: 0, 救援: 1, 局數: 21.0, 被安打: 18, 失分: 8, 責失: 7, 四死: 9, 觸身球: 1, 三振: 22, 防禦率: 2.33, WHIP: 1.29 },
-      { 背號: '71', 球員: '江少慶', 出賽: 5, 先發: 2, 勝: 1, 敗: 1, 救援: 2, 局數: 14.0, 被安打: 15, 失分: 7, 責失: 6, 四死: 5, 觸身球: 0, 三振: 11, 防禦率: 3.00, WHIP: 1.43 },
-      { 背號: '29', 球員: '陳仕朋', 出賽: 3, 先發: 0, 勝: 1, 敗: 0, 救援: 0, 局數: 4.2, 被安打: 5, 失分: 3, 責失: 2, 四死: 2, 觸身球: 1, 三振: 4, 防禦率: 3.00, WHIP: 1.50 },
+      { 背號: '18', 球員: '徐若熙', G: 24, GS: 18, W: 12, L: 3, SV: 3, IP: '96.1', H: 72, R: 27, ER: 21, BB: 24, HB: 2, SO: 102, ERA: 1.53, WHIP: 1.00, '隊內ERA+': 168.0 },
+      { 背號: '10', 球員: '陳冠宇', G: 21, GS: 15, W: 9, L: 3, SV: 0, IP: '79.2', H: 69, R: 30, ER: 24, BB: 21, HB: 4, SO: 75, ERA: 2.11, WHIP: 1.13, '隊內ERA+': 122.0 },
+      { 背號: '45', 球員: '古林睿煬', G: 18, GS: 12, W: 9, L: 0, SV: 3, IP: '63.0', H: 54, R: 24, ER: 21, BB: 27, HB: 5, SO: 66, ERA: 2.33, WHIP: 1.29, '隊內ERA+': 110.5 },
+      { 背號: '71', 球員: '江少慶', G: 15, GS: 6, W: 3, L: 3, SV: 6, IP: '42.0', H: 45, R: 21, ER: 18, BB: 15, HB: 1, SO: 33, ERA: 3.00, WHIP: 1.43, '隊內ERA+': 85.8 },
     ];
 
-    // 輔助函式：解析投球局數（AE欄整數局數 + AG欄不完整局數）並轉為三進位制出局數與合併字串
-    function parseUnifiedInnings(wholeVal, fracVal) {
-      let whole = parseInt(wholeVal, 10);
-      if (isNaN(whole)) whole = 0;
+    // =========================================================================
+    // 2. 三進位投球局數換算工具 (AE欄整數局 + AG欄殘局出局數)
+    // =========================================================================
+    function computeUnifiedPitchingIP(wholeRaw, fracRaw) {
+      const whole = parseInt(wholeRaw, 10) || 0;
+      let extraOuts = 0;
 
-      let outs = 0;
-      const fracStr = String(fracVal ?? '').trim();
-      if (fracStr !== '') {
-        if (fracStr === '1/3' || fracStr === '0.1' || fracStr === '.1' || fracStr === '1') {
-          outs = 1;
-        } else if (fracStr === '2/3' || fracStr === '0.2' || fracStr === '.2' || fracStr === '2') {
-          outs = 2;
+      if (fracRaw !== null && fracRaw !== undefined && String(fracRaw).trim() !== '') {
+        const str = String(fracRaw).trim();
+        if (str === '1/3' || str === '.1' || str === '0.1' || str === '1') {
+          extraOuts = 1;
+        } else if (str === '2/3' || str === '.2' || str === '0.2' || str === '2') {
+          extraOuts = 2;
         } else {
-          const numFrac = Number(fracStr);
-          if (!isNaN(numFrac)) {
-            if (Math.abs(numFrac - 1 / 3) < 0.05 || numFrac === 0.1) outs = 1;
-            else if (Math.abs(numFrac - 2 / 3) < 0.05 || numFrac === 0.2) outs = 2;
-            else outs = Math.round(numFrac);
+          const num = parseFloat(str);
+          if (!isNaN(num)) {
+            if (Math.abs(num - 0.333) < 0.05 || Math.abs(num - 0.1) < 0.02) {
+              extraOuts = 1;
+            } else if (Math.abs(num - 0.666) < 0.05 || Math.abs(num - 0.2) < 0.02) {
+              extraOuts = 2;
+            } else {
+              extraOuts = Math.round(num);
+            }
           }
         }
       }
 
-      const totalOuts = whole * 3 + outs;
-      const normalizedWhole = Math.floor(totalOuts / 3);
-      const normalizedOuts = totalOuts % 3;
+      const totalOuts = whole * 3 + extraOuts;
+      const innings = Math.floor(totalOuts / 3);
+      const remOuts = totalOuts % 3;
       return {
         totalOuts,
-        formatted: `${normalizedWhole}.${normalizedOuts}`,
+        display: `${innings}.${remOuts}`,
+        numericInnings: totalOuts / 3,
       };
     }
 
+    function parseIPDisplayToOuts(ipVal) {
+      if (ipVal === null || ipVal === undefined || String(ipVal).trim() === '') return 0;
+      const parts = String(ipVal).trim().split('.');
+      const whole = parseInt(parts[0], 10) || 0;
+      const rem = parts[1] ? parseInt(parts[1].charAt(0), 10) || 0 : 0;
+      return whole * 3 + rem;
+    }
+
     // =========================================================================
-    // 2. 連線讀取 Google 試算表 (Google Visualization API)
+    // 3. 球季切換與連線讀取 Google 試算表
     // =========================================================================
     function switchSeason(seasonKey) {
       if (!SEASONS_CONFIG[seasonKey]) return;
       APP_CONFIG.currentSeason = seasonKey;
       APP_CONFIG.sortCol = null;
-
-      const seasonSelect = document.getElementById('seasonSelect');
-      if (seasonSelect && seasonSelect.value !== seasonKey) {
-        seasonSelect.value = seasonKey;
+      const selectEl = document.getElementById('seasonSelect');
+      if (selectEl && selectEl.value !== seasonKey) {
+        selectEl.value = seasonKey;
       }
-
-      const seasonInfo = SEASONS_CONFIG[seasonKey];
-      const footerSource = document.getElementById('footerSheetSource');
-      if (footerSource) {
-        footerSource.textContent = `資料直連 Google 試算表 (${seasonInfo.sheetName})`;
-      }
-
       loadLiveSheetData();
     }
 
     async function loadLiveSheetData() {
-      const seasonInfo = SEASONS_CONFIG[APP_CONFIG.currentSeason] || SEASONS_CONFIG['2026'];
-      updateConnectionStatus('loading', `正在同步 ${seasonInfo.label}...`);
-      const baseUrl = `https://docs.google.com/spreadsheets/d/${APP_CONFIG.sheetId}/gviz/tq?tqx=out:json&range=A1:AY200`;
-      // 優先使用指定工作表分頁名稱讀取（若該分頁設有 GID 亦可相容）
-      const targetUrl = seasonInfo.sheetName
-        ? `${baseUrl}&sheet=${encodeURIComponent(seasonInfo.sheetName)}`
-        : `${baseUrl}&gid=${seasonInfo.gid}`;
+      const seasonInfo = SEASONS_CONFIG[APP_CONFIG.currentSeason] || SEASONS_CONFIG['all-time'];
+      const targetSheetName = seasonInfo.sheetName;
+
+      updateConnectionStatus('loading', `讀取 ${seasonInfo.label}...`);
+      document.getElementById('footerSheetInfo').textContent = `資料直連 Google 試算表 (${targetSheetName})`;
+
+      const targetUrl = `https://docs.google.com/spreadsheets/d/${APP_CONFIG.sheetId}/gviz/tq?tqx=out:json&range=A1:AY200&sheet=${encodeURIComponent(targetSheetName)}`;
 
       try {
         const response = await fetch(targetUrl);
@@ -361,7 +330,7 @@
         const rawText = await response.text();
 
         const jsonMatch = rawText.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
-        if (!jsonMatch || !jsonMatch[1]) throw new Error('非預期的回傳格式（可能未開啟公開權限）');
+        if (!jsonMatch || !jsonMatch[1]) throw new Error('非預期的回傳格式');
 
         const parsed = JSON.parse(jsonMatch[1]);
         if (parsed.status === 'error') {
@@ -376,9 +345,9 @@
           key: `_col_${idx}`,
           label: (col.label || col.id || `欄位${idx + 1}`).trim(),
         }));
+
         const rows = [];
         let extractedTeamTotal = null;
-
         const hasColLabels = limitedCols.some(col => col.label && col.label.trim() !== '');
 
         for (let r = 0; r < table.rows.length; r++) {
@@ -403,10 +372,10 @@
 
           if (!hasContent) continue;
 
-          // 合併計算 AE欄 (index 30) 與 AG欄 (index 32) 的三進位制投球局數
-          const ipParsed = parseUnifiedInnings(rowObj._col_30, rowObj._col_32);
-          rowObj._total_outs = ipParsed.totalOuts;
-          rowObj._formatted_ip = ipParsed.formatted;
+          // 計算合併後的三進位投球局數 (AE欄 index 30 + AG欄 index 32)
+          const ipData = computeUnifiedPitchingIP(rowObj._col_30, rowObj._col_32);
+          rowObj._unified_ip = ipData.display;
+          rowObj._unified_outs = ipData.totalOuts;
 
           const sheetRowNumber = hasColLabels ? r + 2 : r + 1;
           const rowSummaryText = [rowObj._col_0, rowObj._col_1, rowObj._col_2, rowObj._col_3].join(' ');
@@ -433,43 +402,50 @@
         APP_CONFIG.liveRows = rows;
         APP_CONFIG.teamTotalRow = extractedTeamTotal;
 
-        document.getElementById('demoAlertBanner').classList.add('hidden');
-        updateConnectionStatus('live', `${seasonInfo.label} 已連線 (${rows.length} 位球員)`);
+        renderDemoBanner(false);
+        updateConnectionStatus('live', `${seasonInfo.label} 已同步`);
         updateTimestamp();
-        switchDataCategory(APP_CONFIG.currentCategory);
+        renderStatsSection();
       } catch (err) {
-        console.warn(`${seasonInfo.label} 即時讀取失敗，自動切換為內建範例資料模式：`, err.message);
+        console.warn('試算表即時讀取失敗，自動切換為範例展示資料：', err.message);
         APP_CONFIG.isLive = false;
-        APP_CONFIG.teamTotalRow = DEMO_TEAM_TOTAL;
-        showDemoAlertBanner();
-        updateConnectionStatus('demo', `${seasonInfo.label} (範例模式)`);
+        APP_CONFIG.teamTotalRow = APP_CONFIG.currentSeason === 'all-time' ? null : DEMO_TEAM_TOTAL;
+
+        renderDemoBanner(true);
+        updateConnectionStatus('demo', '範例展示模式');
         updateTimestamp();
-        switchDataCategory(APP_CONFIG.currentCategory);
+        renderStatsSection();
       }
     }
 
-    function showDemoAlertBanner() {
+    function renderDemoBanner(show) {
       const banner = document.getElementById('demoAlertBanner');
-      if (!banner) return;
-      const wrapper = document.createElement('div');
-      wrapper.className = 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs';
+      banner.replaceChildren();
+      if (!show) {
+        banner.classList.add('hidden');
+        return;
+      }
 
-      const msgWrap = document.createElement('div');
-      msgWrap.className = 'flex items-start sm:items-center gap-2';
+      const wrap = document.createElement('div');
+      wrap.className = 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs';
+
+      const msgBox = document.createElement('div');
+      msgBox.className = 'flex items-start sm:items-center gap-2';
       const iconSpan = document.createElement('span');
       iconSpan.className = 'text-base';
       iconSpan.textContent = '💡';
       const textSpan = document.createElement('span');
-      textSpan.textContent = '目前顯示為範例展示資料（因瀏覽器安全限制或試算表尚未開啟公開檢視）。若要即時讀取真實資料，請至 Google 試算表右上角點擊「共用」➔ 設為「知道連結的任何人皆可檢視」，並點擊重新整理。';
-      msgWrap.append(iconSpan, textSpan);
+      textSpan.textContent = '目前顯示為範例展示資料（因網路限制或該球季工作表尚未建立公開檢視）。';
+      msgBox.append(iconSpan, textSpan);
 
       const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
       retryBtn.className = 'shrink-0 px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition self-start sm:self-auto';
       retryBtn.textContent = '重新連線試算表';
-      retryBtn.addEventListener('click', loadLiveSheetData);
+      retryBtn.onclick = () => loadLiveSheetData();
 
-      wrapper.append(msgWrap, retryBtn);
-      banner.replaceChildren(wrapper);
+      wrap.append(msgBox, retryBtn);
+      banner.appendChild(wrap);
       banner.classList.remove('hidden');
     }
 
@@ -479,11 +455,11 @@
       label.textContent = text;
       dot.className = 'w-2 h-2 rounded-full ';
       if (state === 'live') {
-        dot.className += 'bg-emerald-400';
+        dot.className += 'bg-emerald-300';
       } else if (state === 'loading') {
         dot.className += 'bg-amber-300 animate-ping';
       } else {
-        dot.className += 'bg-amber-400';
+        dot.className += 'bg-amber-300';
       }
     }
 
@@ -494,7 +470,7 @@
     }
 
     // =========================================================================
-    // 3. 數據類別切換控制 (C~Y欄打擊 / AA~AT欄投球)
+    // 4. 數據類別切換與資料集切割
     // =========================================================================
     function switchDataCategory(cat) {
       APP_CONFIG.currentCategory = cat;
@@ -513,98 +489,151 @@
       renderStatsSection();
     }
 
-    // =========================================================================
-    // 4. 數據表格與排行榜渲染邏輯
-    // =========================================================================
     function getActiveDataset() {
-      const seasonLabel = (SEASONS_CONFIG[APP_CONFIG.currentSeason] || SEASONS_CONFIG['2026']).label;
+      const seasonInfo = SEASONS_CONFIG[APP_CONFIG.currentSeason] || SEASONS_CONFIG['all-time'];
+      const seasonLabel = seasonInfo.label;
+      const isAllTime = APP_CONFIG.currentSeason === 'all-time';
+
       if (APP_CONFIG.isLive && APP_CONFIG.liveRows.length > 0) {
         const allCols = APP_CONFIG.liveColDefs;
-        const identityCols = allCols.slice(0, 2);
+        const identityCols = allCols.slice(0, 2); // A~B 欄 (背號、球員)
         let selectedCols = [];
         let title = '';
 
         if (APP_CONFIG.currentCategory === 'pitching') {
-          // AA~AT 欄 (index 26 ~ 45)，將 AE~AG 欄 (index 30~32) 合併為單一三進位制「投球局數 (IP)」欄位
-          const pitchingSlice = [];
-          for (let idx = 26; idx <= 45 && idx < allCols.length; idx++) {
-            if (idx === 30) {
-              pitchingSlice.push({
-                index: 30,
-                key: '_formatted_ip',
-                sortKey: '_total_outs',
-                label: '投球局數 (IP)',
-                isUnifiedIP: true,
-              });
-            } else if (idx === 31 || idx === 32) {
-              continue;
+          // 投球：AA~AT 欄 (index 26 ~ 45)，將 AE~AG (index 30~32) 合併為單一 IP 欄位
+          const pitchingRaw = allCols.slice(26, 46);
+          const mergedPitchingCols = [];
+          let ipInserted = false;
+
+          pitchingRaw.forEach(c => {
+            if (c.index === 30 || c.index === 31 || c.index === 32) {
+              if (!ipInserted) {
+                mergedPitchingCols.push({
+                  index: 30,
+                  key: '_unified_ip',
+                  label: 'IP',
+                  isUnifiedIP: true,
+                });
+                ipInserted = true;
+              }
             } else {
-              pitchingSlice.push(allCols[idx]);
+              mergedPitchingCols.push(c);
             }
-          }
-          // 生涯投球數據中加入 AX (index 49) 與 AY (index 50) 欄位
-          if (APP_CONFIG.currentSeason === 'all-time') {
-            if (allCols[49]) pitchingSlice.push(allCols[49]);
-            if (allCols[50]) pitchingSlice.push(allCols[50]);
-          }
-          selectedCols = [...identityCols, ...pitchingSlice];
+          });
+
+          // 生涯模式額外加入 AX (index 49) 與 AY (index 50)
+          const extraCareerPitching = isAllTime ? allCols.slice(49, 51) : [];
+          selectedCols = [...identityCols, ...mergedPitchingCols, ...extraCareerPitching];
           title = `${seasonLabel}｜投球排行榜`;
         } else {
-          const battingSlice = allCols.slice(2, 25);
-          // 生涯打擊數據中加入 AV (index 47) 與 AW (index 48) 欄位
-          if (APP_CONFIG.currentSeason === 'all-time') {
-            if (allCols[47]) battingSlice.push(allCols[47]);
-            if (allCols[48]) battingSlice.push(allCols[48]);
+          // 打擊：C~Y 欄 (index 2 ~ 24)，生涯模式額外加入 AV (index 47) 與 AW (index 48)，並移除 Y 欄 (index 24)
+          const battingRaw = allCols.slice(2, 25);
+          const extraCareerBatting = isAllTime ? allCols.slice(47, 49) : [];
+          selectedCols = [...identityCols, ...battingRaw, ...extraCareerBatting];
+
+          if (isAllTime) {
+            selectedCols = selectedCols.filter(c => c.index !== 24 && c.label.trim().toUpperCase() !== 'Y');
           }
-          selectedCols = [...identityCols, ...battingSlice];
           title = `${seasonLabel}｜打擊排行榜`;
         }
 
-        // 在「生涯」數據表格中，過濾隱藏 OPS+、隊內ERA+ 以及最後出現的 Y 欄位 (index 24)
-        if (APP_CONFIG.currentSeason === 'all-time') {
+        // 生涯模式不顯示 OPS+ 與 隊內ERA+
+        if (isAllTime) {
           selectedCols = selectedCols.filter(c => {
-            const upperLabel = c.label.trim().toUpperCase();
-            if (upperLabel.includes('OPS+') || upperLabel.includes('ERA+')) return false;
-            if (APP_CONFIG.currentCategory === 'batting' && (c.index === 24 || upperLabel === 'Y')) return false;
-            return true;
+            const up = c.label.trim().toUpperCase();
+            return !up.includes('OPS+') && !up.includes('ERA+');
           });
         }
 
+        // 過濾無出賽紀錄之球員
         let filteredByCategory = APP_CONFIG.liveRows;
         if (APP_CONFIG.currentCategory === 'pitching') {
-          const pitchers = APP_CONFIG.liveRows.filter(r => (r._total_outs ?? 0) > 0);
-          if (pitchers.length > 0) filteredByCategory = pitchers;
-        } else {
-          // 打擊排行榜同樣過濾掉沒有出賽或打席紀錄的球員
-          const gCol = selectedCols.find(c => c.label.includes('出賽') || c.label.toUpperCase() === 'G' || c.label.toUpperCase() === 'GP');
-          const paCol = selectedCols.find(c => c.index === 3) || selectedCols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA');
-          const abCol = selectedCols.find(c => c.label.includes('打數') || c.label.toUpperCase() === 'AB');
-
-          const batters = APP_CONFIG.liveRows.filter(r => {
-            const hasG = gCol && r[gCol.key] !== '' && r[gCol.key] !== null && Number(r[gCol.key]) > 0;
-            const hasPA = paCol && r[paCol.key] !== '' && r[paCol.key] !== null && Number(r[paCol.key]) > 0;
-            const hasAB = abCol && r[abCol.key] !== '' && r[abCol.key] !== null && Number(r[abCol.key]) > 0;
-            return hasG || hasPA || hasAB;
+          const gCol = selectedCols.find(c => c.label.trim().toUpperCase() === 'G' || c.label.includes('出賽'));
+          filteredByCategory = APP_CONFIG.liveRows.filter(r => {
+            const outs = r._unified_outs || 0;
+            const games = gCol ? Number(r[gCol.key]) || 0 : 0;
+            return outs > 0 || games > 0;
           });
-          if (batters.length > 0) filteredByCategory = batters;
+        } else {
+          const gCol = selectedCols.find(c => c.label.trim().toUpperCase() === 'G' || c.label.includes('出賽'));
+          const paCol = selectedCols.find(c => c.index === 3) || selectedCols.find(c => c.label.trim().toUpperCase() === 'PA' || c.label.includes('打席'));
+          const abCol = selectedCols.find(c => c.label.trim().toUpperCase() === 'AB' || c.label.includes('打數'));
+          filteredByCategory = APP_CONFIG.liveRows.filter(r => {
+            const g = gCol ? Number(r[gCol.key]) || 0 : 0;
+            const pa = paCol ? Number(r[paCol.key]) || 0 : 0;
+            const ab = abCol ? Number(r[abCol.key]) || 0 : 0;
+            return g > 0 || pa > 0 || ab > 0;
+          });
         }
 
         return {
           cols: selectedCols,
           rows: filteredByCategory,
-          totalRow: APP_CONFIG.currentSeason === 'all-time' ? null : APP_CONFIG.teamTotalRow,
-          title: title,
+          totalRow: isAllTime ? null : APP_CONFIG.teamTotalRow,
+          title,
         };
       }
-// ... existing code ... -->
+
+      // 範例展示資料模式
+      if (APP_CONFIG.currentCategory === 'pitching') {
+        let demoCols = Object.keys(DEMO_PITCHING[0]).map((k, idx) => ({
+          index: idx,
+          key: k,
+          label: k,
+          isUnifiedIP: k === 'IP',
+        }));
+        if (isAllTime) {
+          demoCols = demoCols.filter(c => !c.label.toUpperCase().includes('ERA+'));
+        }
+        return {
+          cols: demoCols,
+          rows: DEMO_PITCHING,
+          totalRow: null,
+          title: `${seasonLabel}｜投球排行榜 (範例資料)`,
+        };
+      }
+
+      let demoBattingCols = Object.keys(DEMO_BATTING[0]).map((k, idx) => ({
+        index: idx,
+        key: k,
+        label: k,
+      }));
+      if (isAllTime) {
+        demoBattingCols = demoBattingCols.filter(c => !c.label.toUpperCase().includes('OPS+'));
+      }
       return {
         cols: demoBattingCols,
         rows: DEMO_BATTING,
-        totalRow: APP_CONFIG.currentSeason === 'all-time' ? null : DEMO_TEAM_TOTAL,
-        title: `${seasonLabel}｜打擊數據排行榜 (範例資料)`,
+        totalRow: isAllTime ? null : DEMO_TEAM_TOTAL,
+        title: `${seasonLabel}｜打擊排行榜 (範例資料)`,
       };
     }
 
+    // =========================================================================
+    // 5. 達標篩選輔助工具 (表格與排行榜卡片共用)
+    // =========================================================================
+    function getQualifiedRows(rows, cols) {
+      const batterPaCol = APP_CONFIG.isLive
+        ? cols.find(c => c.index === 3) || cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA')
+        : cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA');
+
+      return rows.filter(row => {
+        if (APP_CONFIG.currentCategory === 'batting' && batterPaCol) {
+          const pa = Number(row[batterPaCol.key] ?? -1);
+          return pa >= 20;
+        }
+        if (APP_CONFIG.currentCategory === 'pitching') {
+          const outs = APP_CONFIG.isLive ? (row._unified_outs || 0) : parseIPDisplayToOuts(row.IP);
+          return outs >= 30; // 10 局 = 30 個出局數
+        }
+        return true;
+      });
+    }
+
+    // =========================================================================
+    // 6. 排行榜亮點卡片渲染 (Top 1 放大顯示 + 達標篩選連動 + 安全 DOM)
+    // =========================================================================
     function renderStatsSection() {
       renderLeadersCards();
       renderStatsTable();
@@ -613,157 +642,182 @@
     function renderLeadersCards() {
       const { cols, rows } = getActiveDataset();
       const container = document.getElementById('leadersHighlightGrid');
+      container.replaceChildren();
 
-      const avgCol = cols.find(c => c.label.includes('打擊率') || c.label.toUpperCase() === 'AVG');
-      // 生涯「安打王 (ALL H)」優先比對 ALL H / 總安打 / 安打 / H
-      const hitCol = cols.find(c => {
-        const up = c.label.trim().toUpperCase();
-        return up === 'ALL H' || up === 'ALLH' || up === 'TOTAL H' || c.label.trim() === '總安打' || c.label.trim() === '安打' || up === 'H' || up === 'HITS';
-      });
-      const sbCol = cols.find(c => c.label.includes('盜壘') || c.label.trim().toUpperCase() === 'SB');
-      const batterPaCol = APP_CONFIG.isLive
-        ? cols.find(c => c.index === 3) || cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA')
-        : cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA');
-      const opsCol = cols.find(c => c.label.toUpperCase() === 'OPS');
-      const ipCol = cols.find(c => c.isUnifiedIP || c.label.includes('局數') || c.label.toUpperCase() === 'IP');
-      const whipCol = cols.find(c => c.label.toUpperCase() === 'WHIP');
-      const winCol = cols.find(c => {
-        const up = c.label.trim().toUpperCase();
-        return c.label.trim() === '勝' || c.label.includes('勝投') || c.label.includes('勝場') || up === 'W' || up === 'WINS';
-      });
-      // 精準鎖定 AM 欄 (0-based index 38) 或標題為 HB / HP / HBP / 觸身 的欄位
-      const hbpCol = APP_CONFIG.isLive
-        ? cols.find(c => c.index === 38) || cols.find(c => ['HB', 'HP', 'HBP'].includes(c.label.trim().toUpperCase()) || c.label.includes('觸身'))
-        : cols.find(c => ['HB', 'HP', 'HBP'].includes(c.label.trim().toUpperCase()) || c.label.includes('觸身'));
+      const qualifiedOnly = document.getElementById('qualifiedOnlyToggle').checked;
+      const sourceRows = qualifiedOnly ? getQualifiedRows(rows, cols) : rows;
+      const isAllTime = APP_CONFIG.currentSeason === 'all-time';
 
-      let candidateMetrics = [];
+      const nameCol = cols.find(c => c.label.includes('球員') || c.label.includes('姓名')) || cols[1] || cols[0];
+      const jerseyCol = cols.find(c => c.label.includes('背號'));
 
-      if (APP_CONFIG.currentCategory === 'pitching') {
-        // 投球排行榜追蹤：貢獻 Ranking (IP)、生涯「勝投王」/ 單季「WHIP Ranking」與控球王 (HB) 排名
-        if (ipCol) candidateMetrics.push({
-          label: '貢獻 Ranking',
-          colObj: ipCol,
-          sortKey: APP_CONFIG.isLive ? '_total_outs' : ipCol.key,
-          asc: false,
-          icon: '⏱️',
-          fmt: (v, row) => APP_CONFIG.isLive && row?._formatted_ip ? `${row._formatted_ip} 局` : `${Number(v).toFixed(1)} 局`
-        });
-        if (APP_CONFIG.currentSeason === 'all-time') {
-          if (winCol) candidateMetrics.push({ label: '勝投王', colObj: winCol, asc: false, icon: '🏆', fmt: v => `${v} 勝` });
+      let leaderSpecs = [];
+
+      if (APP_CONFIG.currentCategory === 'batting') {
+        const paCol = APP_CONFIG.isLive
+          ? cols.find(c => c.index === 3) || cols.find(c => c.label.trim().toUpperCase() === 'PA' || c.label.includes('打席'))
+          : cols.find(c => c.label.trim().toUpperCase() === 'PA' || c.label.includes('打席'));
+
+        if (isAllTime) {
+          const allHCol = cols.find(c => {
+            const up = c.label.trim().toUpperCase();
+            return up === 'ALL H' || up === 'ALLH' || up === 'H' || c.label.includes('安打');
+          });
+          const sbCol = cols.find(c => {
+            const up = c.label.trim().toUpperCase();
+            return up === 'SB' || c.label.includes('盜壘');
+          });
+          leaderSpecs = [
+            { title: '安打王 (ALL H)', badge: 'ALL H', col: allHCol, asc: false, decimals: 0 },
+            { title: 'PA Ranking', badge: 'PA', col: paCol, asc: false, decimals: 0 },
+            { title: '盜壘王', badge: 'SB', col: sbCol, asc: false, decimals: 0 },
+          ];
         } else {
-          if (whipCol) candidateMetrics.push({ label: 'WHIP Ranking', colObj: whipCol, asc: true, icon: '🎯', fmt: v => Number(v).toFixed(2) });
+          const avgCol = cols.find(c => c.label.trim().toUpperCase() === 'AVG' || c.label.includes('打擊率'));
+          const opsCol = cols.find(c => c.label.trim().toUpperCase() === 'OPS');
+          leaderSpecs = [
+            { title: 'AVG Ranking', badge: 'AVG', col: avgCol, asc: false, decimals: 3 },
+            { title: 'PA Ranking', badge: 'PA', col: paCol, asc: false, decimals: 0 },
+            { title: 'OPS Ranking', badge: 'OPS', col: opsCol, asc: false, decimals: 3 },
+          ];
         }
-        if (hbpCol) candidateMetrics.push({ label: '控球王', colObj: hbpCol, asc: false, icon: '💥', fmt: v => `${v} 次` });
       } else {
-        // 打擊排行榜追蹤：生涯模式追蹤「安打王 (ALL H)、PA Ranking、盜壘王」，單季模式追蹤「AVG Ranking、PA Ranking、OPS Ranking」
-        if (APP_CONFIG.currentSeason === 'all-time') {
-          if (hitCol) candidateMetrics.push({ label: '安打王 (ALL H)', colObj: hitCol, asc: false, icon: '🔥', fmt: v => `${v} 安` });
-          if (batterPaCol) candidateMetrics.push({ label: 'PA Ranking', colObj: batterPaCol, asc: false, icon: '🏏', fmt: v => `${v} PA` });
-          if (sbCol) candidateMetrics.push({ label: '盜壘王', colObj: sbCol, asc: false, icon: '⚡', fmt: v => `${v} 盜` });
+        // 投球排行榜追蹤卡片
+        const ipCol = cols.find(c => c.isUnifiedIP || c.label.trim().toUpperCase() === 'IP' || c.label.includes('局數'));
+        const hbCol = APP_CONFIG.isLive
+          ? cols.find(c => c.index === 38) || cols.find(c => c.label.trim().toUpperCase() === 'HB' || c.label.includes('觸身'))
+          : cols.find(c => c.label.trim().toUpperCase() === 'HB' || c.label.includes('觸身'));
+
+        if (isAllTime) {
+          const winCol = cols.find(c => {
+            const up = c.label.trim().toUpperCase();
+            return up === 'W' || c.label.includes('勝投') || c.label === '勝';
+          });
+          leaderSpecs = [
+            { title: '貢獻 Ranking', badge: 'IP', col: ipCol, asc: false, isIP: true },
+            { title: '勝投王', badge: 'W', col: winCol, asc: false, decimals: 0 },
+            { title: '控球王', badge: 'HB', col: hbCol, asc: false, decimals: 0 },
+          ];
         } else {
-          if (avgCol) candidateMetrics.push({ label: 'AVG Ranking', colObj: avgCol, asc: false, icon: '👑', fmt: v => Number(v).toFixed(3).replace(/^0/, '') });
-          if (batterPaCol) candidateMetrics.push({ label: 'PA Ranking', colObj: batterPaCol, asc: false, icon: '🏏', fmt: v => `${v} PA` });
-          if (opsCol) candidateMetrics.push({ label: 'OPS Ranking', colObj: opsCol, asc: false, icon: '🚀', fmt: v => Number(v).toFixed(3) });
+          const whipCol = cols.find(c => c.label.trim().toUpperCase() === 'WHIP');
+          leaderSpecs = [
+            { title: '貢獻 Ranking', badge: 'IP', col: ipCol, asc: false, isIP: true },
+            { title: 'WHIP Ranking', badge: 'WHIP', col: whipCol, asc: true, decimals: 2 },
+            { title: '控球王', badge: 'HB', col: hbCol, asc: false, decimals: 0 },
+          ];
         }
       }
 
-      const qualifiedOnly = document.getElementById('qualifiedOnlyToggle')?.checked || false;
-      const nameCol = cols.find(c => c.label.includes('球員') || c.label.includes('姓名') || c.label.includes('Name')) || cols[1] || cols[0];
-      const jerseyCol = cols.find(c => c.label.includes('背號') || c.label.includes('#'));
+      const validCards = leaderSpecs.filter(spec => spec.col);
+      container.className = `grid grid-cols-1 sm:grid-cols-2 ${validCards.length >= 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-4`;
 
-      const cardElements = candidateMetrics
-        .map(m => {
-          if (!m.colObj) return null;
-          const sortKey = m.sortKey || m.colObj.key;
-          const valid = rows.filter(r => {
-            if (r[sortKey] === '' || r[sortKey] === null || r[sortKey] === undefined || isNaN(Number(r[sortKey]))) return false;
-            if (qualifiedOnly) {
-              if (APP_CONFIG.currentCategory === 'batting' && batterPaCol) {
-                const pa = Number(r[batterPaCol.key] ?? -1);
-                if (pa >= 0 && pa < 20) return false;
-              }
-              if (APP_CONFIG.currentCategory === 'pitching') {
-                if (APP_CONFIG.isLive) {
-                  if ((r._total_outs ?? 0) < 30) return false;
-                } else if (ipCol) {
-                  const ip = Number(r[ipCol.key] ?? -1);
-                  if (ip >= 0 && ip < 10) return false;
+      validCards.forEach(spec => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 hover:border-nctu/40 transition flex flex-col justify-between';
+
+        // 卡片標題列
+        const headerRow = document.createElement('div');
+        headerRow.className = 'flex items-center justify-between mb-3 pb-2 border-b border-slate-100';
+
+        const titleEl = document.createElement('h3');
+        titleEl.className = 'text-sm font-black text-slate-800 tracking-tight';
+        titleEl.textContent = spec.title;
+
+        const badgeEl = document.createElement('span');
+        badgeEl.className = 'text-[11px] font-num font-bold px-2 py-0.5 rounded-md bg-nctu-soft text-nctu uppercase';
+        badgeEl.textContent = spec.badge;
+
+        headerRow.append(titleEl, badgeEl);
+        card.appendChild(headerRow);
+
+        // 篩選有效數值並排序取前 3 名
+        const ranked = sourceRows
+          .map(r => {
+            let sortVal = NaN;
+            if (spec.isIP) {
+              sortVal = APP_CONFIG.isLive ? (r._unified_outs ?? 0) : parseIPDisplayToOuts(r[spec.col.key]);
+              if (sortVal <= 0) sortVal = NaN;
+            } else {
+              const raw = r[spec.col.key];
+              if (raw !== '' && raw !== null && raw !== undefined && !isNaN(Number(raw))) {
+                sortVal = Number(raw);
+                // 若為 WHIP 升冪排序，排除 0 局無效資料
+                if (spec.badge === 'WHIP') {
+                  const outs = APP_CONFIG.isLive ? (r._unified_outs || 0) : parseIPDisplayToOuts(r.IP);
+                  if (outs <= 0) sortVal = NaN;
                 }
               }
             }
-            return true;
-          });
+            return { row: r, sortVal };
+          })
+          .filter(item => !isNaN(item.sortVal))
+          .sort((a, b) => (spec.asc ? a.sortVal - b.sortVal : b.sortVal - a.sortVal))
+          .slice(0, 3);
 
-          const activeValid = valid.filter(r => {
-            if (whipCol && m.colObj.key === whipCol.key) {
-              if (APP_CONFIG.isLive && (r._total_outs ?? 0) <= 0) return false;
-              if (!APP_CONFIG.isLive && ipCol && Number(r[ipCol.key]) <= 0) return false;
+        const listBox = document.createElement('div');
+        listBox.className = 'space-y-2';
+
+        if (ranked.length === 0) {
+          const emptyMsg = document.createElement('div');
+          emptyMsg.className = 'text-xs text-slate-400 py-4 text-center';
+          emptyMsg.textContent = '尚無符合條件之數據';
+          listBox.appendChild(emptyMsg);
+        } else {
+          ranked.forEach((item, idx) => {
+            const isFirst = idx === 0;
+            const rowBtn = document.createElement('button');
+            rowBtn.type = 'button';
+            rowBtn.className = isFirst
+              ? 'w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-nctu-soft/80 border border-nctu/20 hover:bg-nctu-soft transition text-left group shadow-xs'
+              : 'w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-nctu-soft/70 transition text-left group';
+            rowBtn.onclick = () => openPlayerModal(item.row);
+
+            const leftGroup = document.createElement('div');
+            leftGroup.className = 'flex items-center gap-2.5 min-w-0';
+
+            const rankBadge = document.createElement('span');
+            rankBadge.className = isFirst
+              ? 'w-6 h-6 rounded-full bg-nctu text-white font-num text-sm font-black flex items-center justify-center shrink-0 shadow-xs'
+              : 'w-5 h-5 rounded-full bg-slate-100 text-slate-600 font-num text-xs font-bold flex items-center justify-center shrink-0';
+            rankBadge.textContent = String(idx + 1);
+
+            const playerNameSpan = document.createElement('span');
+            playerNameSpan.className = isFirst
+              ? 'text-base font-black text-slate-900 group-hover:text-nctu truncate'
+              : 'text-xs font-bold text-slate-800 group-hover:text-nctu truncate';
+            const jerseyStr = jerseyCol && item.row[jerseyCol.key] ? `#${item.row[jerseyCol.key]} ` : '';
+            playerNameSpan.textContent = `${jerseyStr}${item.row[nameCol.key] || '--'}`;
+
+            leftGroup.append(rankBadge, playerNameSpan);
+
+            const valSpan = document.createElement('span');
+            valSpan.className = isFirst
+              ? 'font-num text-xl leading-none font-black text-nctu shrink-0'
+              : 'font-num text-sm font-extrabold text-slate-700 shrink-0';
+
+            if (spec.isIP) {
+              valSpan.textContent = item.row[spec.col.key] || '0.0';
+            } else if (spec.decimals === 3) {
+              valSpan.textContent = item.sortVal.toFixed(3).replace(/^0(?=\.)/, '');
+            } else if (spec.decimals === 2) {
+              valSpan.textContent = item.sortVal.toFixed(2);
+            } else {
+              valSpan.textContent = String(item.sortVal);
             }
-            if (ipCol && m.colObj.key === ipCol.key && Number(r[sortKey]) <= 0) return false;
-            if (batterPaCol && m.colObj.key === batterPaCol.key && Number(r[batterPaCol.key]) <= 0) return false;
-            return true;
+
+            rowBtn.append(leftGroup, valSpan);
+            listBox.appendChild(rowBtn);
           });
-          const targetList = activeValid.length > 0 ? activeValid : valid;
-          targetList.sort((a, b) => (m.asc ? Number(a[sortKey]) - Number(b[sortKey]) : Number(b[sortKey]) - Number(a[sortKey])));
-          const top3 = targetList.slice(0, 3);
-          if (top3.length === 0) return null;
+        }
 
-          const first = top3[0];
-          const firstJersey = jerseyCol && first[jerseyCol.key] ? `#${first[jerseyCol.key]} ` : '';
-
-          const card = document.createElement('div');
-          card.className = 'bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-col justify-between hover:border-nctu/40 transition';
-
-          const headerRow = document.createElement('div');
-          headerRow.className = 'flex items-center justify-between mb-3';
-          const titleSpan = document.createElement('span');
-          titleSpan.className = 'text-xs font-extrabold text-nctu uppercase tracking-wider';
-          titleSpan.textContent = `${m.icon} ${m.label}`;
-          const badgeSpan = document.createElement('span');
-          badgeSpan.className = 'text-[11px] font-bold px-2 py-0.5 rounded-md bg-orange-100 text-orange-800';
-          badgeSpan.textContent = 'TOP 1';
-          headerRow.append(titleSpan, badgeSpan);
-
-          const top1Row = document.createElement('div');
-          top1Row.className = 'flex items-baseline justify-between border-b border-slate-100 pb-3 mb-2.5';
-          const top1Name = document.createElement('div');
-          top1Name.className = 'font-black text-lg text-slate-900';
-          top1Name.textContent = `${firstJersey}${first[nameCol.key] || '--'}`;
-          const top1Val = document.createElement('div');
-          top1Val.className = 'text-2xl font-black text-nctu';
-          top1Val.textContent = m.fmt(first[sortKey], first);
-          top1Row.append(top1Name, top1Val);
-
-          const runnersUpList = document.createElement('div');
-          runnersUpList.className = 'space-y-1.5 text-xs';
-          top3.slice(1).forEach((p, idx) => {
-            const jStr = jerseyCol && p[jerseyCol.key] ? `#${p[jerseyCol.key]} ` : '';
-            const rRow = document.createElement('div');
-            rRow.className = 'flex items-center justify-between text-slate-600';
-
-            const rLeft = document.createElement('span');
-            const rankStrong = document.createElement('strong');
-            rankStrong.className = 'text-slate-400 mr-1';
-            rankStrong.textContent = `${idx + 2}.`;
-            rLeft.append(rankStrong, document.createTextNode(`${jStr}${p[nameCol.key] || ''}`));
-
-            const rVal = document.createElement('span');
-            rVal.className = 'font-bold text-slate-800';
-            rVal.textContent = m.fmt(p[sortKey], p);
-
-            rRow.append(rLeft, rVal);
-            runnersUpList.appendChild(rRow);
-          });
-
-          card.append(headerRow, top1Row, runnersUpList);
-          return card;
-        })
-        .filter(Boolean);
-
-      container.className = `grid grid-cols-1 sm:grid-cols-2 ${cardElements.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`;
-      container.replaceChildren(...cardElements);
+        card.appendChild(listBox);
+        container.appendChild(card);
+      });
     }
 
+    // =========================================================================
+    // 7. 數據主表格渲染 (Calibri 數字字體 + 安全 DOM API)
+    // =========================================================================
     function renderStatsTable() {
       const { cols, rows, totalRow, title } = getActiveDataset();
       document.getElementById('tableTitle').textContent = title;
@@ -771,145 +825,144 @@
       const keyword = document.getElementById('playerSearchInput').value.trim().toLowerCase();
       const qualifiedOnly = document.getElementById('qualifiedOnlyToggle').checked;
 
-      const batterPaCol = APP_CONFIG.isLive
-        ? cols.find(c => c.index === 3) || cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA')
-        : cols.find(c => c.label.includes('打席') || c.label.toUpperCase() === 'PA');
-      const ipCol = cols.find(c => c.isUnifiedIP || c.label.includes('局數') || c.label.toUpperCase() === 'IP');
+      let filtered = qualifiedOnly ? getQualifiedRows(rows, cols) : [...rows];
 
-      let filtered = rows.filter(row => {
-        if (keyword) {
+      if (keyword) {
+        filtered = filtered.filter(row => {
           const rowText = cols.map(c => row[c.key]).join(' ').toLowerCase();
-          if (!rowText.includes(keyword)) return false;
-        }
-        if (qualifiedOnly) {
-          if (APP_CONFIG.currentCategory === 'batting' && batterPaCol) {
-            const pa = Number(row[batterPaCol.key] ?? -1);
-            if (pa >= 0 && pa < 20) return false;
-          }
-          if (APP_CONFIG.currentCategory === 'pitching') {
-            if (APP_CONFIG.isLive) {
-              if ((row._total_outs ?? 0) < 30) return false;
-            } else if (ipCol) {
-              const ip = Number(row[ipCol.key] ?? -1);
-              if (ip >= 0 && ip < 10) return false;
-            }
-          }
-        }
-        return true;
-      });
+          return rowText.includes(keyword);
+        });
+      }
 
+      // 排序邏輯
       const sortColObj = APP_CONFIG.sortCol ? cols.find(c => c.key === APP_CONFIG.sortCol) : null;
       if (sortColObj) {
-        const activeSortKey = sortColObj.sortKey || sortColObj.key;
+        const colKey = sortColObj.key;
         filtered.sort((a, b) => {
-          const valA = a[activeSortKey];
-          const valB = b[activeSortKey];
+          if (sortColObj.isUnifiedIP) {
+            const outsA = APP_CONFIG.isLive ? (a._unified_outs || 0) : parseIPDisplayToOuts(a[colKey]);
+            const outsB = APP_CONFIG.isLive ? (b._unified_outs || 0) : parseIPDisplayToOuts(b[colKey]);
+            return APP_CONFIG.sortAsc ? outsA - outsB : outsB - outsA;
+          }
+          const valA = a[colKey];
+          const valB = b[colKey];
           const numA = Number(valA);
           const numB = Number(valB);
-          if (!isNaN(numA) && !isNaN(numB) && valA !== '' && valB !== '') {
+          if (!isNaN(numA) && !isNaN(numB) && String(valA).trim() !== '' && String(valB).trim() !== '') {
             return APP_CONFIG.sortAsc ? numA - numB : numB - numA;
           }
           return APP_CONFIG.sortAsc
-            ? String(valA).localeCompare(String(valB), 'zh-Hant')
-            : String(valB).localeCompare(String(valA), 'zh-Hant');
+            ? String(valA ?? '').localeCompare(String(valB ?? ''), 'zh-Hant')
+            : String(valB ?? '').localeCompare(String(valA ?? ''), 'zh-Hant');
         });
       }
 
       document.getElementById('playerCountBadge').textContent = `${filtered.length} 位球員`;
 
+      // 渲染表頭
       const thead = document.getElementById('statsTableHead');
+      thead.replaceChildren();
       const headTr = document.createElement('tr');
-      cols.forEach((c, idx) => {
-        const isSorted = APP_CONFIG.sortCol === c.key;
-        const sortIcon = isSorted ? (APP_CONFIG.sortAsc ? ' ▲' : ' ▼') : '';
-        let stickyClass = '';
-        if (idx === 0) {
-          stickyClass = 'sticky left-0 z-20 bg-slate-100 min-w-[64px] w-[64px]';
-        } else if (idx === 1) {
-          stickyClass = 'sticky left-[64px] z-20 bg-slate-100 sticky-col-shadow';
+
+      cols.forEach((col, cIdx) => {
+        const th = document.createElement('th');
+        const isSorted = APP_CONFIG.sortCol === col.key;
+        let baseClass = 'px-3 py-3 font-extrabold cursor-pointer select-none whitespace-nowrap hover:bg-slate-200/70 transition ';
+        if (cIdx === 0) {
+          baseClass += 'sticky left-0 z-20 bg-slate-100 text-center w-12 ';
+        } else if (cIdx === 1) {
+          baseClass += 'sticky left-12 z-20 bg-slate-100 text-left sticky-col-shadow ';
+        } else {
+          baseClass += 'text-right ';
         }
-        let displayHeader = c.label;
-        if (APP_CONFIG.isLive && c.index === 3 && c.label.toUpperCase() === 'PA') {
-          displayHeader = 'PA (打席)';
-        } else if (APP_CONFIG.isLive && c.index === 33 && c.label.toUpperCase() === 'PA') {
-          displayHeader = 'PA (面對打席)';
+        if (isSorted) baseClass += 'text-nctu bg-orange-50/90 ';
+        th.className = baseClass;
+        th.onclick = () => toggleSort(col.key, col.label);
+
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = col.label;
+        th.appendChild(labelSpan);
+
+        if (isSorted) {
+          const arrowSpan = document.createElement('span');
+          arrowSpan.className = 'ml-1 text-[10px]';
+          arrowSpan.textContent = APP_CONFIG.sortAsc ? '▲' : '▼';
+          th.appendChild(arrowSpan);
         }
 
-        const th = document.createElement('th');
-        th.className = `px-3.5 py-3 font-extrabold cursor-pointer hover:bg-slate-200/70 transition whitespace-nowrap select-none ${stickyClass} ${isSorted ? 'text-nctu' : ''}`;
-        th.textContent = displayHeader;
-        if (sortIcon) {
-          const iconSpan = document.createElement('span');
-          iconSpan.className = 'text-[10px]';
-          iconSpan.textContent = sortIcon;
-          th.appendChild(iconSpan);
-        }
-        th.addEventListener('click', () => toggleSort(c.key, c.label));
         headTr.appendChild(th);
       });
-      thead.replaceChildren(headTr);
+      thead.appendChild(headTr);
 
+      // 渲染資料列
       const tbody = document.getElementById('statsTableBody');
-      if (filtered.length === 0 && !totalRow) {
+      tbody.replaceChildren();
+      const bodyFragment = document.createDocumentFragment();
+
+      if (filtered.length === 0) {
         const emptyTr = document.createElement('tr');
         const emptyTd = document.createElement('td');
         emptyTd.colSpan = cols.length;
-        emptyTd.className = 'px-6 py-12 text-center text-slate-400';
-        emptyTd.textContent = '找不到符合條件的球員數據，請嘗試清除搜尋關鍵字或取消「僅顯示達標球員」。';
+        emptyTd.className = 'px-6 py-12 text-center text-slate-400 text-sm';
+        emptyTd.textContent = '找不到符合條件的球員數據，請嘗試清除搜尋或取消達標篩選。';
         emptyTr.appendChild(emptyTd);
-        tbody.replaceChildren(emptyTr);
-        return;
+        bodyFragment.appendChild(emptyTr);
+      } else {
+        filtered.forEach(row => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-orange-50/60 transition cursor-pointer group';
+          tr.onclick = () => openPlayerModal(row);
+
+          cols.forEach((col, cIdx) => {
+            const td = document.createElement('td');
+            if (cIdx === 0) {
+              td.className = 'px-3 py-2.5 text-center font-num text-sm font-bold text-slate-500 sticky left-0 z-10 bg-white group-hover:bg-orange-50 w-12';
+              td.textContent = row[col.key] ? String(row[col.key]) : '-';
+            } else if (cIdx === 1) {
+              td.className = 'px-3 py-2.5 text-left font-bold text-slate-900 group-hover:text-nctu whitespace-nowrap sticky left-12 z-10 bg-white group-hover:bg-orange-50 sticky-col-shadow';
+              td.textContent = row[col.key] ? String(row[col.key]) : '--';
+            } else {
+              const labelUp = col.label.trim().toUpperCase();
+              const isHighlightCol = ['AVG', 'OPS', 'OPS+', 'ERA', 'WHIP', 'ALL H', 'ALLH'].includes(labelUp) || col.isUnifiedIP;
+              td.className = `px-3 py-2.5 text-right font-num text-sm whitespace-nowrap ${
+                isHighlightCol ? 'font-extrabold text-slate-900' : 'text-slate-700'
+              }`;
+
+              if (col.isUnifiedIP) {
+                td.textContent = row[col.key] || '0.0';
+              } else {
+                appendFormattedCell(td, col.label, row[col.key], false, col.index);
+              }
+            }
+            tr.appendChild(td);
+          });
+
+          bodyFragment.appendChild(tr);
+        });
       }
 
-      const bodyFragment = document.createDocumentFragment();
-
-      filtered.forEach(row => {
-        const tr = document.createElement('tr');
-        tr.className = 'hover:bg-orange-50/70 cursor-pointer transition group';
-        tr.addEventListener('click', () => openPlayerModal(row));
-
-        cols.forEach((c, cIdx) => {
-          const rawVal = row[c.key];
-          let stickyClass = '';
-          if (cIdx === 0) {
-            stickyClass = 'sticky left-0 z-10 bg-white group-hover:bg-orange-50 font-bold text-slate-900 min-w-[64px] w-[64px]';
-          } else if (cIdx === 1) {
-            stickyClass = 'sticky left-[64px] z-10 bg-white group-hover:bg-orange-50 font-bold text-slate-900 sticky-col-shadow';
-          }
-          const isKeyMetric = c.isUnifiedIP || ['打擊率', 'AVG', 'OPS', 'PA', '打席', '局數', 'IP', 'WHIP', 'HB', '觸身球'].includes(c.label.trim().toUpperCase()) || c.label.toUpperCase().includes('OPS+');
-          const highlightClass = isKeyMetric ? 'font-extrabold text-nctu' : 'text-slate-700';
-
-          const td = document.createElement('td');
-          td.className = `px-3.5 py-3 whitespace-nowrap ${stickyClass} ${highlightClass}`;
-          if (c.isUnifiedIP) {
-            td.textContent = rawVal || '0.0';
-          } else {
-            appendFormattedCell(td, c.label, rawVal, false, c.index);
-          }
-          tr.appendChild(td);
-        });
-
-        bodyFragment.appendChild(tr);
-      });
-
+      // 總計列（非生涯頁面且有總計資料時顯示，第一欄不顯示「整隊合計」文字）
       if (totalRow) {
         const totalTr = document.createElement('tr');
-        totalTr.className = 'bg-nctu-soft/90 border-t-2 border-nctu font-extrabold text-slate-900';
+        totalTr.className = 'bg-nctu-soft border-t-2 border-nctu/30 font-black text-slate-900';
 
-        cols.forEach((c, cIdx) => {
-          const rawVal = totalRow[c.key];
-          let stickyClass = '';
-          if (cIdx === 0) {
-            stickyClass = 'sticky left-0 z-10 bg-orange-100 text-nctu font-black min-w-[64px] w-[64px]';
-          } else if (cIdx === 1) {
-            stickyClass = 'sticky left-[64px] z-10 bg-orange-100 text-nctu font-black sticky-col-shadow';
-          }
+        cols.forEach((col, cIdx) => {
           const td = document.createElement('td');
-          td.className = `px-3.5 py-3.5 whitespace-nowrap ${stickyClass}`;
-          if (c.isUnifiedIP) {
-            td.textContent = rawVal || '0.0';
+          if (cIdx === 0) {
+            td.className = 'px-3 py-3 text-center font-num text-sm text-nctu sticky left-0 z-10 bg-nctu-soft w-12';
+            const rawFirst = String(totalRow[col.key] ?? '').trim();
+            td.textContent = rawFirst && !rawFirst.includes('整隊合計') ? rawFirst : '-';
+          } else if (cIdx === 1) {
+            td.className = 'px-3 py-3 text-left text-xs font-black text-nctu whitespace-nowrap sticky left-12 z-10 bg-nctu-soft sticky-col-shadow';
+            const rawName = String(totalRow[col.key] ?? '').trim();
+            td.textContent = rawName || '團隊總計';
           } else {
-            appendFormattedCell(td, c.label, rawVal, true, c.index);
+            td.className = 'px-3 py-3 text-right font-num text-sm font-black text-slate-900 whitespace-nowrap';
+            if (col.isUnifiedIP) {
+              td.textContent = totalRow[col.key] || '0.0';
+            } else {
+              appendFormattedCell(td, col.label, totalRow[col.key], true, col.index);
+            }
           }
           totalTr.appendChild(td);
         });
@@ -917,63 +970,53 @@
         bodyFragment.appendChild(totalTr);
       }
 
-      tbody.replaceChildren(bodyFragment);
+      tbody.appendChild(bodyFragment);
     }
 
     function appendFormattedCell(container, header, val, isTotalRow = false, colIndex = -1) {
-      if (val === null || val === undefined || val === '') {
-        const emptySpan = document.createElement('span');
-        emptySpan.className = 'text-slate-300';
-        emptySpan.textContent = '-';
-        container.appendChild(emptySpan);
+      if (val === null || val === undefined || String(val).trim() === '') {
+        const dash = document.createElement('span');
+        dash.className = 'text-slate-300';
+        dash.textContent = '-';
+        container.appendChild(dash);
         return;
       }
-      const cleanHeader = header.trim().toUpperCase();
 
-      // 生涯打擊數據中的 AV 欄 (index 47) 與 AW 欄 (index 48) 統一以百分比顯示至小數點後第一位 (例如 12.5%)
-      if (APP_CONFIG.isLive && APP_CONFIG.currentSeason === 'all-time' && APP_CONFIG.currentCategory === 'batting' && (colIndex === 47 || colIndex === 48)) {
-        const rawStr = String(val).trim();
-        if (rawStr.endsWith('%')) {
-          const parsedPct = Number(rawStr.replace('%', '').trim());
-          container.textContent = !isNaN(parsedPct) ? `${parsedPct.toFixed(1)}%` : rawStr;
+      const cleanHeader = header.trim().toUpperCase();
+      const strVal = String(val).trim();
+
+      // 生涯打擊數據 AV (index 47) 與 AW (index 48) 格式化為百分比至小數點後第一位 (如 12.5%)
+      if (APP_CONFIG.isLive && APP_CONFIG.currentSeason === 'all-time' && (colIndex === 47 || colIndex === 48)) {
+        if (strVal.endsWith('%')) {
+          const parsedPct = parseFloat(strVal.replace('%', ''));
+          container.textContent = !isNaN(parsedPct) ? `${parsedPct.toFixed(1)}%` : strVal;
           return;
         }
-        const numPctVal = Number(rawStr);
-        if (!isNaN(numPctVal) && rawStr !== '') {
-          container.textContent = `${(numPctVal * 100).toFixed(1)}%`;
+        const numPct = Number(strVal);
+        if (!isNaN(numPct)) {
+          const pctValue = Math.abs(numPct) <= 1.5 ? numPct * 100 : numPct;
+          container.textContent = `${pctValue.toFixed(1)}%`;
           return;
         }
       }
 
-      const numVal = Number(val);
-
-      if (!isNaN(numVal) && String(val).trim() !== '') {
+      const numVal = Number(strVal);
+      if (!isNaN(numVal)) {
         if (cleanHeader.includes('OPS+') || cleanHeader.includes('ERA+')) {
           container.textContent = numVal.toFixed(1);
           return;
         }
-        if (['打擊率', 'AVG', '上壘率', 'OBP', '長打率', 'SLG', 'OPS'].includes(header.trim())) {
+        if (['AVG', 'OBP', 'SLG', 'OPS'].includes(cleanHeader)) {
           container.textContent = numVal.toFixed(3);
           return;
         }
-        if (['防禦率', 'ERA', 'WHIP'].includes(cleanHeader)) {
+        if (['ERA', 'WHIP'].includes(cleanHeader)) {
           container.textContent = numVal.toFixed(2);
           return;
         }
       }
-      if (header.includes('背號')) {
-        const badge = document.createElement('span');
-        if (isTotalRow) {
-          badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md bg-nctu text-white text-xs font-black';
-          badge.textContent = String(val);
-        } else {
-          badge.className = 'inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono text-xs font-bold';
-          badge.textContent = `#${val}`;
-        }
-        container.appendChild(badge);
-        return;
-      }
-      container.textContent = String(val);
+
+      container.textContent = strVal;
     }
 
     function toggleSort(colKey, colLabel) {
@@ -982,58 +1025,274 @@
       } else {
         APP_CONFIG.sortCol = colKey;
         const targetLabel = (colLabel || colKey).trim().toUpperCase();
-        APP_CONFIG.sortAsc = ['防禦率', 'ERA', 'WHIP', '背號'].includes(targetLabel);
+        APP_CONFIG.sortAsc = ['防禦率', 'ERA', 'WHIP', '背號', 'NO.'].includes(targetLabel);
       }
       renderStatsTable();
     }
 
     // =========================================================================
-    // 5. 球員戰力卡彈窗控制
+    // 8. 球員個人戰力卡 (精簡基礎數據 + Baseball Savant 風格隊內 PR 進度條)
     // =========================================================================
-    function openPlayerModal(rowOrEncoded) {
-      const row = typeof rowOrEncoded === 'string'
-        ? JSON.parse(decodeURIComponent(rowOrEncoded))
-        : rowOrEncoded;
-      const { cols } = getActiveDataset();
+    function computePercentileRank(targetVal, populationVals, lowerIsBetter = false) {
+      if (populationVals.length <= 1) return 50;
+      let worseCount = 0;
+      populationVals.forEach(v => {
+        if (lowerIsBetter) {
+          if (v > targetVal) worseCount++;
+        } else {
+          if (v < targetVal) worseCount++;
+        }
+      });
+      return Math.round((worseCount / (populationVals.length - 1)) * 99);
+    }
+
+    function openPlayerModal(row) {
+      const { cols, rows } = getActiveDataset();
+      const seasonInfo = SEASONS_CONFIG[APP_CONFIG.currentSeason] || SEASONS_CONFIG['all-time'];
       const nameCol = cols.find(c => c.label.includes('球員') || c.label.includes('姓名')) || cols[1] || cols[0];
       const jerseyCol = cols.find(c => c.label.includes('背號'));
-      const posCol = cols.find(c => c.label.includes('守位'));
+      const posCol = cols.find(c => c.label.includes('守位') || c.label.includes('位置'));
 
-      document.getElementById('modalJerseyBadge').textContent = jerseyCol && row[jerseyCol.key] ? `#${row[jerseyCol.key]}` : 'OB';
-      document.getElementById('modalPlayerName').textContent = row[nameCol.key] || '校友球員';
-      document.getElementById('modalPosTag').textContent = posCol && row[posCol.key] ? `守備位置：${row[posCol.key]}` : (APP_CONFIG.currentCategory === 'pitching' ? 'NCTUOB 投手數據' : 'NCTUOB 打擊數據');
+      const jerseyBadge = document.getElementById('modalJerseyBadge');
+      jerseyBadge.className = 'w-16 h-16 rounded-2xl bg-white text-nctu font-num font-black text-3xl flex items-center justify-center shadow-md shrink-0';
+      jerseyBadge.textContent = jerseyCol && row[jerseyCol.key] ? `#${row[jerseyCol.key]}` : 'OB';
+      document.getElementById('modalPlayerName').textContent = row[nameCol.key] || '隊員';
+      document.getElementById('modalPosTag').textContent = posCol && row[posCol.key] ? posCol.key : (APP_CONFIG.currentCategory === 'pitching' ? '投手數據' : '打擊數據');
+      document.getElementById('modalSubInfo').textContent = `NCTUOB 交大校友棒球隊｜${seasonInfo.label}`;
 
       const body = document.getElementById('modalStatsBody');
-      const statCols = cols.filter(c => c.key !== nameCol?.key && c.key !== jerseyCol?.key && c.key !== posCol?.key);
+      body.replaceChildren();
 
-      const gridDiv = document.createElement('div');
-      gridDiv.className = 'grid grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1';
+      // 1. 精簡基礎數據區：打擊只顯示 G, AB, ALL H, HR；投手只顯示 G, IP
+      const gCol = cols.find(c => c.label.trim().toUpperCase() === 'G' || c.label.includes('出賽'));
+      let summarySpecs = [];
 
-      statCols.forEach(c => {
-        let labelText = c.label;
-        if (APP_CONFIG.isLive && c.index === 3 && c.label.toUpperCase() === 'PA') labelText = 'PA (打席)';
-        if (APP_CONFIG.isLive && c.index === 33 && c.label.toUpperCase() === 'PA') labelText = 'PA (面對打席)';
+      if (APP_CONFIG.currentCategory === 'pitching') {
+        const ipCol = cols.find(c => c.isUnifiedIP || c.label.trim().toUpperCase() === 'IP' || c.label.includes('局數'));
+        summarySpecs = [
+          { customLabel: 'G', col: gCol },
+          { customLabel: 'IP', col: ipCol },
+        ];
+      } else {
+        const abCol = cols.find(c => c.label.trim().toUpperCase() === 'AB' || c.label.includes('打數'));
+        const allHCol = cols.find(c => {
+          const up = c.label.trim().toUpperCase();
+          return up === 'ALL H' || up === 'ALLH' || up === 'H' || c.label.includes('安打');
+        });
+        const hrCol = cols.find(c => c.label.trim().toUpperCase() === 'HR' || c.label.includes('全壘打'));
+        summarySpecs = [
+          { customLabel: 'G', col: gCol },
+          { customLabel: 'AB', col: abCol },
+          { customLabel: 'ALL H', col: allHCol },
+          { customLabel: 'HR', col: hrCol },
+        ];
+      }
 
-        const cellCard = document.createElement('div');
-        cellCard.className = 'bg-slate-50 border border-slate-100 rounded-xl p-2.5 text-center';
+      const summaryGrid = document.createElement('div');
+      summaryGrid.className = `grid ${APP_CONFIG.currentCategory === 'pitching' ? 'grid-cols-2' : 'grid-cols-4'} gap-2.5`;
+
+      summarySpecs.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-50 border border-slate-200/80 rounded-2xl p-3 text-center';
 
         const labelDiv = document.createElement('div');
-        labelDiv.className = 'text-[11px] font-semibold text-slate-400 mb-0.5';
-        labelDiv.textContent = labelText;
+        labelDiv.className = 'text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5';
+        labelDiv.textContent = item.customLabel;
 
         const valDiv = document.createElement('div');
-        valDiv.className = 'text-base font-black text-slate-800';
-        if (c.isUnifiedIP) {
-          valDiv.textContent = row[c.key] || '0.0';
+        valDiv.className = 'font-num text-xl font-black text-slate-900';
+        if (!item.col) {
+          valDiv.textContent = '-';
+        } else if (item.col.isUnifiedIP) {
+          valDiv.textContent = row[item.col.key] || '0.0';
         } else {
-          appendFormattedCell(valDiv, c.label, row[c.key], false, c.index);
+          appendFormattedCell(valDiv, item.col.label, row[item.col.key], false, item.col.index);
         }
 
-        cellCard.append(labelDiv, valDiv);
-        gridDiv.appendChild(cellCard);
+        card.append(labelDiv, valDiv);
+        summaryGrid.appendChild(card);
       });
 
-      body.replaceChildren(gridDiv);
+      body.appendChild(summaryGrid);
+
+      // 2. Baseball Savant 風格隊內 PR 值進度條區塊
+      const prSection = document.createElement('div');
+      prSection.className = 'bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-3';
+
+      const prHeader = document.createElement('div');
+      prHeader.className = 'flex items-center justify-between border-b border-slate-200/70 pb-2';
+
+      const prTitle = document.createElement('div');
+      prTitle.className = 'text-xs font-black text-slate-800 tracking-tight flex items-center gap-1.5';
+      prTitle.textContent = '📊 戰力PR';
+
+      const qualifiedPool = getQualifiedRows(rows, cols);
+      const comparisonPool = qualifiedPool.length >= 3 ? qualifiedPool : rows;
+      const poolNote = document.createElement('span');
+      poolNote.className = 'text-[10px] font-semibold text-slate-400';
+      poolNote.textContent = qualifiedPool.length >= 3 ? `總人數共 ${comparisonPool.length} 人` : `全隊母體 ${comparisonPool.length} 人`;
+
+      prHeader.append(prTitle, poolNote);
+      prSection.appendChild(prHeader);
+
+      let prMetrics = [];
+      if (APP_CONFIG.currentCategory === 'pitching') {
+        const eraCol = cols.find(c => c.label.trim().toUpperCase() === 'ERA' || c.label.includes('防禦率'));
+        const whipCol = cols.find(c => c.label.trim().toUpperCase() === 'WHIP');
+        const k9Col = cols.find(c => c.label.trim().toUpperCase() === 'K/9' || c.label.trim().toUpperCase() === 'K9');
+        const bb9Col = cols.find(c => c.label.trim().toUpperCase() === 'BB/9' || c.label.trim().toUpperCase() === 'BB9');
+        const ipCol = cols.find(c => c.isUnifiedIP || c.label.trim().toUpperCase() === 'IP');
+
+        if (eraCol) prMetrics.push({ label: 'ERA', col: eraCol, lowerIsBetter: true, decimals: 2 });
+        if (whipCol) prMetrics.push({ label: 'WHIP', col: whipCol, lowerIsBetter: true, decimals: 2 });
+        if (k9Col) prMetrics.push({ label: 'K/9', col: k9Col, lowerIsBetter: false, decimals: 2 });
+        if (bb9Col) prMetrics.push({ label: 'BB/9', col: bb9Col, lowerIsBetter: true, decimals: 2 });
+        if (ipCol) prMetrics.push({ label: 'IP', col: ipCol, lowerIsBetter: false, isIP: true });
+      } else {
+        const avgCol = cols.find(c => c.label.trim().toUpperCase() === 'AVG' || c.label.includes('打擊率'));
+        const obpCol = cols.find(c => c.label.trim().toUpperCase() === 'OBP' || c.label.includes('上壘率'));
+        const slgCol = cols.find(c => c.label.trim().toUpperCase() === 'SLG' || c.label.includes('長打率'));
+        const opsCol = cols.find(c => c.label.trim().toUpperCase() === 'OPS');
+        const isoCol = cols.find(c => c.label.trim().toUpperCase() === 'ISO' || c.label.includes('純長打'));
+        const kPctCol = cols.find(c => ['K%', 'SO%', '三振率'].includes(c.label.trim().toUpperCase()));
+        const bbPctCol = cols.find(c => ['BB%', '保送率'].includes(c.label.trim().toUpperCase()));
+        const paCol = APP_CONFIG.isLive
+          ? cols.find(c => c.index === 3) || cols.find(c => c.label.trim().toUpperCase() === 'PA' || c.label.includes('打席'))
+          : cols.find(c => c.label.trim().toUpperCase() === 'PA' || c.label.includes('打席'));
+        const soCol = cols.find(c => ['SO', 'K', '三振'].includes(c.label.trim().toUpperCase()));
+        const bbCol = cols.find(c => ['BB', '四壞', '保送'].includes(c.label.trim().toUpperCase()));
+
+        if (avgCol) prMetrics.push({ label: 'AVG', col: avgCol, lowerIsBetter: false, decimals: 3 });
+        if (obpCol) prMetrics.push({ label: 'OBP', col: obpCol, lowerIsBetter: false, decimals: 3 });
+        if (slgCol) prMetrics.push({ label: 'SLG', col: slgCol, lowerIsBetter: false, decimals: 3 });
+        if (opsCol) prMetrics.push({ label: 'OPS', col: opsCol, lowerIsBetter: false, decimals: 3 });
+        if (isoCol) prMetrics.push({ label: 'ISO', col: isoCol, lowerIsBetter: false, decimals: 3 });
+        if (kPctCol || (soCol && paCol)) {
+          prMetrics.push({ label: 'K%', col: kPctCol, numCol: soCol, denCol: paCol, lowerIsBetter: true, isPct: true });
+        }
+        if (bbPctCol || (bbCol && paCol)) {
+          prMetrics.push({ label: 'BB%', col: bbPctCol, numCol: bbCol, denCol: paCol, lowerIsBetter: false, isPct: true });
+        }
+      }
+
+      const prRowsRendered = [];
+
+      prMetrics.forEach(m => {
+        const getNum = r => {
+          if (m.isIP) {
+            return APP_CONFIG.isLive ? (r._unified_outs || 0) : parseIPDisplayToOuts(r[m.col.key]);
+          }
+          if (m.isPct) {
+            if (m.col) {
+              const raw = r[m.col.key];
+              if (raw !== '' && raw !== null && raw !== undefined) {
+                const str = String(raw).trim();
+                if (str.endsWith('%')) {
+                  const p = parseFloat(str.replace('%', ''));
+                  return isNaN(p) ? NaN : p;
+                }
+                const n = Number(str);
+                if (!isNaN(n)) return Math.abs(n) <= 1.5 ? n * 100 : n;
+              }
+            }
+            if (m.numCol && m.denCol) {
+              const num = Number(r[m.numCol.key]);
+              const den = Number(r[m.denCol.key]);
+              if (!isNaN(num) && !isNaN(den) && den > 0) {
+                return (num / den) * 100;
+              }
+            }
+            return NaN;
+          }
+          const raw = r[m.col.key];
+          if (raw === '' || raw === null || raw !== undefined && isNaN(Number(raw))) return NaN;
+          return Number(raw);
+        };
+
+        const playerNum = getNum(row);
+        if (isNaN(playerNum)) return;
+
+        const popNums = comparisonPool.map(getNum).filter(v => !isNaN(v));
+        if (popNums.length === 0) return;
+
+        const pr = computePercentileRank(playerNum, popNums, m.lowerIsBetter);
+        let displayVal = '';
+        if (m.isIP) {
+          displayVal = row[m.col.key] || '0.0';
+        } else if (m.isPct) {
+          displayVal = `${playerNum.toFixed(1)}%`;
+        } else if (m.decimals === 3) {
+          displayVal = playerNum.toFixed(3).replace(/^0(?=\.)/, '');
+        } else {
+          displayVal = playerNum.toFixed(m.decimals);
+        }
+
+        prRowsRendered.push({ label: m.label, pr, displayVal });
+      });
+
+      if (prRowsRendered.length === 0) {
+        const noPrMsg = document.createElement('div');
+        noPrMsg.className = 'text-xs text-slate-400 text-center py-3';
+        noPrMsg.textContent = '此球季尚無足夠進階數據可供計算 PR 值';
+        prSection.appendChild(noPrMsg);
+      } else {
+        const barsContainer = document.createElement('div');
+        barsContainer.className = 'space-y-3';
+
+        prRowsRendered.forEach(item => {
+          const rowEl = document.createElement('div');
+          rowEl.className = 'flex items-center gap-3';
+
+          const nameLabel = document.createElement('div');
+          nameLabel.className = 'w-11 shrink-0 text-xs font-extrabold text-slate-700 text-right';
+          nameLabel.textContent = item.label;
+
+          // Baseball Savant 進度條軌道
+          const trackOuter = document.createElement('div');
+          trackOuter.className = 'flex-1 h-4 bg-slate-200/90 rounded-full relative flex items-center';
+
+          // 50% 中線刻度
+          const midTick = document.createElement('div');
+          midTick.className = 'absolute left-1/2 top-0 bottom-0 w-px bg-slate-300 z-0';
+
+          // 顏色分級：PR >= 80 火紅；PR >= 50 活力橘；PR < 50 沉穩藍灰
+          let barColorClass = 'bg-slate-400';
+          let badgeColorClass = 'bg-slate-500 text-white';
+          if (item.pr >= 80) {
+            barColorClass = 'bg-rose-600';
+            badgeColorClass = 'bg-rose-600 text-white ring-2 ring-white';
+          } else if (item.pr >= 50) {
+            barColorClass = 'bg-nctu';
+            badgeColorClass = 'bg-nctu text-white ring-2 ring-white';
+          } else {
+            barColorClass = 'bg-sky-600';
+            badgeColorClass = 'bg-sky-600 text-white ring-2 ring-white';
+          }
+
+          const fillBar = document.createElement('div');
+          fillBar.className = `h-full rounded-l-full transition-all duration-500 ${barColorClass}`;
+          fillBar.style.width = `${Math.max(8, Math.min(96, item.pr))}%`;
+
+          // Baseball Savant 圓形 PR 徽章節點
+          const prCircle = document.createElement('div');
+          prCircle.className = `absolute -translate-x-1/2 w-6 h-6 rounded-full flex items-center justify-center font-num text-xs font-black shadow-sm z-20 transition-all duration-500 ${badgeColorClass}`;
+          prCircle.style.left = `${Math.max(8, Math.min(94, item.pr))}%`;
+          prCircle.textContent = String(item.pr);
+
+          trackOuter.append(midTick, fillBar, prCircle);
+
+          const valText = document.createElement('div');
+          valText.className = 'w-14 shrink-0 text-right font-num text-sm font-extrabold text-slate-800';
+          valText.textContent = item.displayVal;
+
+          rowEl.append(nameLabel, trackOuter, valText);
+          barsContainer.appendChild(rowEl);
+        });
+
+        prSection.appendChild(barsContainer);
+      }
+
+      body.appendChild(prSection);
       document.getElementById('playerModal').classList.remove('hidden');
     }
 
@@ -1043,8 +1302,10 @@
       }
     }
 
-    // 網頁載入完成後自動嘗試同步 Google 試算表
+    // 網頁載入完成後預設直接載入「生涯 (all-time)」數據
     window.addEventListener('DOMContentLoaded', () => {
+      const selectEl = document.getElementById('seasonSelect');
+      if (selectEl) selectEl.value = 'all-time';
       loadLiveSheetData();
     });
   </script>
