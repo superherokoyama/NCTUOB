@@ -113,14 +113,17 @@
             </div>
           </div>
 
-          <!-- 分頁切換：球員數據 / 賽程戰績（待後續數據充足時再行開放） -->
-          <div id="mainTabSwitcher" class="hidden bg-orange-950/20 p-1 rounded-xl border border-white/25 items-center">
+          <!-- 分頁切換：球員數據 / 攻守預排獨立網頁 -->
+          <div id="mainTabSwitcher" class="flex bg-orange-950/20 p-1 rounded-xl border border-white/25 items-center gap-1">
             <button id="tabBtnStats" onclick="switchMainTab('stats')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-black bg-white text-orange-600 shadow transition">
               球員數據
             </button>
-            <button id="tabBtnGames" onclick="switchMainTab('games')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-white/90 hover:text-white transition">
+            <button id="tabBtnGames" onclick="switchMainTab('games')" class="hidden px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-white/90 hover:text-white transition">
               賽程戰績
             </button>
+            <a href="lineup.html" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-white/95 hover:bg-white/20 hover:text-white transition flex items-center gap-1">
+              <span>📋 攻守預排</span>
+            </a>
           </div>
 
           <!-- 重新整理按鈕 -->
@@ -258,6 +261,142 @@
       </section>
     </div>
 
+    <!-- =================================================================== -->
+    <!-- 視圖三：視覺化先發守備與打序預排 (Lineup & Defense Builder) -->
+    <!-- =================================================================== -->
+    <div id="lineupViewSection" class="hidden space-y-6">
+
+      <!-- 頂部工具列：對手/日期設定 + 複製攻守名單 -->
+      <section class="bg-white rounded-2xl shadow-sm border border-orange-100 p-4 sm:p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+            <div>
+              <label class="block text-[11px] font-extrabold text-slate-400 uppercase mb-1">比賽日期 / 盃賽</label>
+              <input type="text" id="lineupMatchTitle" placeholder="例如：3/14 CABL 春季賽" class="w-full px-3 py-2 text-xs sm:text-sm font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-slate-400 uppercase mb-1">對戰球隊</label>
+              <input type="text" id="lineupOpponent" placeholder="例如：清大校友 OB" class="w-full px-3 py-2 text-xs sm:text-sm font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-slate-400 uppercase mb-1">攻守順序</label>
+              <select id="lineupHomeAway" class="w-full px-3 py-2 text-xs sm:text-sm font-bold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white">
+                <option value="先攻（一壘側）">先攻（一壘側）</option>
+                <option value="後攻（三壘側）">後攻（三壘側）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="resetLineupBoard()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+              清空重排
+            </button>
+            <button type="button" onclick="copyLineupToClipboard()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black bg-orange-500 text-white hover:bg-orange-600 shadow-sm shadow-orange-500/25 transition flex items-center gap-1.5">
+              <span>📋 複製攻守名單</span>
+            </button>
+          </div>
+        </div>
+        <!-- 複製成功提示訊息 -->
+        <div id="lineupCopyFeedback" class="hidden mt-3 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold"></div>
+      </section>
+
+      <!-- Step 1：勾選本場預計出席球員 (Roster) -->
+      <section class="bg-white rounded-2xl shadow-sm border border-orange-100 p-4 sm:p-5 space-y-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-xs font-black">STEP 1</span>
+            <h2 class="text-base sm:text-lg font-black text-slate-900">勾選本場預計出席球員</h2>
+            <span id="attendingCountBadge" class="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 text-xs font-black font-num">已選 0 人</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input type="text" id="rosterSearchInput" oninput="renderRosterCheckGrid()" placeholder="搜尋背號或姓名..." class="w-44 sm:w-52 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white" />
+            <button type="button" onclick="toggleSelectAllRoster(true)" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-orange-50 text-orange-700 hover:bg-orange-100 transition">全選</button>
+            <button type="button" onclick="toggleSelectAllRoster(false)" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">全不選</button>
+          </div>
+        </div>
+
+        <div id="rosterCheckGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 max-h-56 overflow-y-auto pr-1">
+          <!-- 由 JS 動態建立 Roster 出席勾選卡片 -->
+        </div>
+      </section>
+
+      <!-- Step 2：視覺化球場守備 & 先發打序預排 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- 左側 (7 欄)：SVG 棒球場視覺化守備位置 -->
+        <section class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-orange-100 p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-xs font-black">STEP 2A</span>
+              <h3 class="text-base sm:text-lg font-black text-slate-900">先發守備位置圖</h3>
+            </div>
+            <span id="defenseFilledBadge" class="text-xs font-bold text-slate-500 font-num">已指派 0 / 9 守位</span>
+          </div>
+
+          <!-- 視覺化 SVG 棒球場 + 守位膠囊下拉選單 -->
+          <div class="relative w-full aspect-[4/3] sm:aspect-[16/11] bg-gradient-to-b from-emerald-700 via-emerald-600 to-emerald-700 rounded-2xl overflow-hidden shadow-inner border border-emerald-800/40 select-none">
+            <!-- SVG 球場草皮與紅土內野線 -->
+            <svg viewBox="0 0 800 560" class="w-full h-full object-cover" preserveAspectRatio="xMidYMid slice">
+              <!-- 外野草皮同心圓紋理 -->
+              <circle cx="400" cy="490" r="460" fill="#059669" opacity="0.45" />
+              <circle cx="400" cy="490" r="360" fill="#10b981" opacity="0.25" />
+              <!-- 界外線 (Foul Lines) -->
+              <line x1="400" y1="490" x2="40" y2="130" stroke="#ffffff" stroke-width="3" opacity="0.85" />
+              <line x1="400" y1="490" x2="760" y2="130" stroke="#ffffff" stroke-width="3" opacity="0.85" />
+              <!-- 內野紅土扇形 -->
+              <path d="M 245 335 A 220 220 0 0 1 555 335 L 400 490 Z" fill="#d97706" opacity="0.85" />
+              <!-- 內野草皮菱形 -->
+              <polygon points="400,260 510,370 400,480 290,370" fill="#059669" />
+              <!-- 投手丘紅土 -->
+              <circle cx="400" cy="375" r="24" fill="#d97706" />
+              <rect x="392" y="373" width="16" height="4" fill="#ffffff" rx="1" />
+              <!-- 壘包 (1B, 2B, 3B, Home) -->
+              <rect x="504" y="364" width="12" height="12" fill="#ffffff" transform="rotate(45 510 370)" />
+              <rect x="394" y="254" width="12" height="12" fill="#ffffff" transform="rotate(45 400 260)" />
+              <rect x="284" y="364" width="12" height="12" fill="#ffffff" transform="rotate(45 290 370)" />
+              <!-- 本壘板 -->
+              <polygon points="393,483 407,483 407,490 400,496 393,490" fill="#ffffff" />
+            </svg>
+
+            <!-- 場上各守備位置浮動選擇卡片容器 -->
+            <div id="fieldPositionsOverlay" class="absolute inset-0">
+              <!-- 由 JS 動態建立 9 個場上守位 + DH 指定打擊槽位 -->
+            </div>
+          </div>
+
+          <!-- 守備狀態與重複提醒 -->
+          <div id="defenseWarningBox" class="hidden px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold"></div>
+        </section>
+
+        <!-- 右側 (5 欄)：先發打序表 (1~9 棒 + 10 棒 EP) -->
+        <section class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-orange-100 p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-xs font-black">STEP 2B</span>
+              <h3 class="text-base sm:text-lg font-black text-slate-900">先發打序表</h3>
+            </div>
+            <button type="button" onclick="toggleExtraHitter()" id="toggleEpBtn" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-orange-50 text-orange-700 hover:bg-orange-100 transition">
+              + 啟用第 10 棒 (EP)
+            </button>
+          </div>
+
+          <div id="battingOrderList" class="space-y-2">
+            <!-- 由 JS 動態建立 1~9 (或 10) 棒次列 -->
+          </div>
+
+          <!-- 板凳 / 尚未排入先發之出席球員提示 -->
+          <div class="pt-3 border-t border-slate-100">
+            <p class="text-xs font-extrabold text-slate-500 mb-1.5">🪑 預備 / 板凳席（已出席但尚未排入打序）</p>
+            <div id="benchPlayersContainer" class="flex flex-wrap gap-1.5 min-h-[28px]">
+              <!-- 由 JS 動態建立 -->
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
   </main>
 
   <!-- ===================================================================== -->
@@ -347,6 +486,15 @@
       qualifiedOnly: false,
       seasonCache: {}, // 快取各球季解析結果
       gameLogCache: null,
+      rosterCache: null,
+      lineupState: {
+        attendingIds: new Set(),
+        defense: {
+          P: '', C: '', '1B': '', '2B': '', '3B': '', SS: '', LF: '', CF: '', RF: '', DH: ''
+        },
+        battingOrder: Array.from({ length: 10 }, () => ({ playerKey: '', pos: '' })),
+        enableEP: false
+      }
     };
 
     // =========================================================================
@@ -544,6 +692,84 @@
         APP_CONFIG.gameLogCache = FALLBACK_GAMES;
         return FALLBACK_GAMES;
       }
+    }
+
+    // 載入人員主檔 (Roster)，若無 Roster 分頁則自動從生涯數據萃取名單
+    async function loadRosterData(forceRefresh = false) {
+      if (!forceRefresh && APP_CONFIG.rosterCache) {
+        return APP_CONFIG.rosterCache;
+      }
+
+      const allTimeData = await loadSeasonData('all-time', false);
+      const careerMap = new Map();
+      (allTimeData?.players || []).forEach(r => {
+        const name = String(r[1] || '').trim();
+        if (name) {
+          careerMap.set(name, {
+            no: String(r[0] || '').trim(),
+            pa: Number(r[3]) || 0,
+            avg: r[20],
+            ops: r[23]
+          });
+        }
+      });
+
+      try {
+        const table = await fetchGoogleSheetJSONP('Roster', 'A1:F200');
+        const rosterList = [];
+        const hasColLabels = table.cols.some(c => c && c.label && c.label.trim() !== '');
+        const startIdx = hasColLabels ? 0 : 1;
+
+        for (let r = startIdx; r < table.rows.length; r++) {
+          const cells = table.rows[r].c || [];
+          const getVal = (idx) => (cells[idx] && cells[idx].v !== null && cells[idx].v !== undefined) ? String(cells[idx].v).trim() : '';
+          const col0 = getVal(0);
+          const col1 = getVal(1);
+          const col2 = getVal(2);
+          const col5 = getVal(5);
+
+          // 支援兩種常見 Roster 欄位順序：(ID, 姓名, 背號) 或 (背號, 姓名)
+          let id = col0;
+          let name = col1;
+          let no = col2;
+          if (!isNaN(Number(col0)) && col1 && !col2) {
+            no = col0;
+            name = col1;
+            id = `P_${col0}_${col1}`;
+          }
+          if (!name || name === '姓名' || name === 'Player') continue;
+          if (!id) id = `P_${no}_${name}`;
+
+          const career = careerMap.get(name);
+          rosterList.push({
+            key: id,
+            no: no || career?.no || '-',
+            name,
+            status: col5 || '現役',
+            ops: career?.ops ?? null,
+            avg: career?.avg ?? null
+          });
+        }
+
+        if (rosterList.length > 0) {
+          APP_CONFIG.rosterCache = rosterList;
+          return rosterList;
+        }
+      } catch (err) {
+        console.warn('[NCTUOB] 未偵測到 Roster 分頁，改用生涯名單建立預排名單');
+      }
+
+      // 備援：直接使用生涯名單
+      const fallbackRoster = Array.from(careerMap.entries()).map(([name, info], idx) => ({
+        key: `OB_${idx}_${name}`,
+        no: info.no || '-',
+        name,
+        status: '現役',
+        ops: info.ops,
+        avg: info.avg
+      }));
+      APP_CONFIG.rosterCache = fallbackRoster;
+      return fallbackRoster;
     }
 
     // =========================================================================
