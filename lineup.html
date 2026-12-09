@@ -123,9 +123,6 @@
         </div>
 
         <div class="flex items-center flex-wrap gap-2 shrink-0">
-          <button type="button" onclick="autoFillBattingFromDefense()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200/70 transition">
-            ⚡ 依 OPS 推薦打序
-          </button>
           <button type="button" onclick="resetLineupBoard()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
             清空重排
           </button>
@@ -319,37 +316,100 @@
     };
 
     // =========================================================================
-    // 1. Google Sheets JSONP 讀取工具
+    // 1. 本機狀態暫存與還原 (localStorage)
     // =========================================================================
-    function fetchGoogleSheetJSONP(sheetName, range = 'A1:AY200') {
-      return new Promise((resolve, reject) => {
-        const callbackName = 'gvizLineup_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
-        const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=responseHandler:${callbackName}&sheet=${encodeURIComponent(sheetName)}&range=${range}`;
+    function saveStateToLocal() {
+      try {
+        const payload = {
+          refSeason: STATE.refSeason,
+          matchDateLeague: document.getElementById('matchDateLeague')?.value || '',
+          matchOpponent: document.getElementById('matchOpponent')?.value || '',
+          matchHomeAway: document.getElementById('matchHomeAway')?.value || '先攻（一壘側）',
+          attendingKeys: Array.from(STATE.attendingKeys),
+          defense: STATE.defense,
+          battingOrder: STATE.battingOrder,
+          enableEP: STATE.enableEP
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        console.warn('[NCTUOB] 無法寫入 localStorage:', err);
+      }
+    }
 
+    function restoreStateFromLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.refSeason && SEASONS_MAP[saved.refSeason]) {
+          STATE.refSeason = saved.refSeason;
+          const sel = document.getElementById('refSeasonSelect');
+          if (sel) sel.value = saved.refSeason;
+        }
+        if (typeof saved.matchDateLeague === 'string') {
+          document.getElementById('matchDateLeague').value = saved.matchDateLeague;
+        }
+        if (typeof saved.matchOpponent === 'string') {
+          document.getElementById('matchOpponent').value = saved.matchOpponent;
+        }
+        if (typeof saved.matchHomeAway === 'string') {
+          document.getElementById('matchHomeAway').value = saved.matchHomeAway;
+        }
+        if (Array.isArray(saved.attendingKeys)) {
+          STATE.attendingKeys = new Set(saved.attendingKeys);
+        }
+        if (saved.defense && typeof saved.defense === 'object') {
+          Object.keys(STATE.defense).forEach(pos => {
+            if (typeof saved.defense[pos] === 'string') {
+              STATE.defense[pos] = saved.defense[pos];
+            }
+          });
+        }
+        if (Array.isArray(saved.battingOrder) && saved.battingOrder.length === 10) {
+          STATE.battingOrder = saved.battingOrder.map(item => ({
+            playerKey: item?.playerKey || '',
+            pos: item?.pos || ''
+          }));
+        }
+        if (typeof saved.enableEP === 'boolean') {
+          STATE.enableEP = saved.enableEP;
+        }
+      } catch (err) {
+        console.warn('[NCTUOB] 讀取暫存狀態失敗:', err);
+      }
+    }
+
+    // =========================================================================
+    // 2. Google Sheets 同步名單與打擊參考數據
+    // =========================================================================
+    function fetchSheetJSONP(sheetName, range = 'A1:AY200') {
+      return new Promise((resolve, reject) => {
+        const cbName = 'lineupGviz_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=responseHandler:${cbName}&sheet=${encodeURIComponent(sheetName)}&range=${range}`;
         const script = document.createElement('script');
-        const timeoutId = setTimeout(() => {
+        const timer = setTimeout(() => {
           cleanup();
-          reject(new Error('讀取逾時'));
-        }, 9000);
+          reject(new Error(`讀取「${sheetName}」逾時`));
+        }, 10000);
 
         function cleanup() {
-          clearTimeout(timeoutId);
-          delete window[callbackName];
+          clearTimeout(timer);
+          delete window[cbName];
           if (script.parentNode) script.parentNode.removeChild(script);
         }
 
-        window[callbackName] = function (res) {
+        window[cbName] = (res) => {
           cleanup();
           if (!res || res.status === 'error') {
-            reject(new Error('無法解析試算表'));
+            reject(new Error(res?.errors?.[0]?.detailed_message || `無法解析「${sheetName}」`));
             return;
           }
           resolve(res.table);
         };
 
-        script.onerror = function () {
+        script.onerror = () => {
           cleanup();
-          reject(new Error('網路連線異常'));
+          reject(new Error(`連線失敗：「${sheetName}」`));
         };
 
         script.src = url;
@@ -357,166 +417,146 @@
       });
     }
 
-    // 同步讀取 Stats 數據與 Roster 名單
-    async function syncRosterAndStats(forceRefresh = false) {
-      const icon = document.getElementById('syncIcon');
-      icon.classList.add('animate-spin');
-
-      const sheetName = SEASONS_MAP[STATE.refSeason] || 'all-time stats';
-      const statsMap = new Map();
-
-      try {
-        const statsTable = await fetchGoogleSheetJSONP(sheetName, 'A1:Y200');
-        const hasLabels = statsTable.cols.some(c => c && c.label && c.label.trim() !== '');
-        const startIdx = hasLabels ? 0 : 1;
-
-        for (let r = startIdx; r < statsTable.rows.length; r++) {
-          const cells = statsTable.rows[r].c || [];
-          const noVal = cells[0]?.v !== null && cells[0]?.v !== undefined ? String(cells[0].v).trim() : '';
-          const nameVal = cells[1]?.v !== null && cells[1]?.v !== undefined ? String(cells[1].v).trim() : '';
-          if (!nameVal || nameVal === 'Player' || nameVal === '球員' || nameVal.includes('總計') || noVal.includes('總計')) continue;
-
-          const pa = Number(cells[3]?.v) || 0;
-          const avg = cells[20]?.v !== null && cells[20]?.v !== undefined && !isNaN(Number(cells[20].v)) ? Number(cells[20].v) : null;
-          const ops = cells[23]?.v !== null && cells[23]?.v !== undefined && !isNaN(Number(cells[23].v)) ? Number(cells[23].v) : null;
-          statsMap.set(nameVal, { no: noVal, avg, ops, pa });
-        }
-      } catch (err) {
-        console.warn('[NCTUOB Lineup] 讀取數據工作表失敗:', err.message);
-      }
-
-      // 嘗試讀取 Roster 分頁，若無則直接使用 statsMap 名單
-      let mergedPlayers = [];
-      try {
-        const rosterTable = await fetchGoogleSheetJSONP('Roster', 'A1:F200');
-        const hasLabels = rosterTable.cols.some(c => c && c.label && c.label.trim() !== '');
-        const startIdx = hasLabels ? 0 : 1;
-
-        for (let r = startIdx; r < rosterTable.rows.length; r++) {
-          const cells = rosterTable.rows[r].c || [];
-          const c0 = cells[0]?.v !== null && cells[0]?.v !== undefined ? String(cells[0].v).trim() : '';
-          const c1 = cells[1]?.v !== null && cells[1]?.v !== undefined ? String(cells[1].v).trim() : '';
-          const c2 = cells[2]?.v !== null && cells[2]?.v !== undefined ? String(cells[2].v).trim() : '';
-          const status = cells[5]?.v !== null && cells[5]?.v !== undefined ? String(cells[5].v).trim() : '';
-
-          let id = c0, name = c1, no = c2;
-          if (!isNaN(Number(c0)) && c1 && !c2) {
-            no = c0;
-            name = c1;
-            id = `${no}_${name}`;
-          }
-          if (!name || name === '姓名' || name === 'Player') continue;
-          if (status === '離隊' || status === '引退') continue;
-
-          const st = statsMap.get(name);
-          const finalNo = no || st?.no || '-';
-          mergedPlayers.push({
-            key: `${finalNo}_${name}`,
-            no: finalNo,
-            name,
-            avg: st?.avg ?? null,
-            ops: st?.ops ?? null,
-            pa: st?.pa ?? 0
-          });
-        }
-      } catch (err) {
-        // 若無 Roster 分頁，直接從 statsMap 建構球員列表
-        statsMap.forEach((info, name) => {
-          mergedPlayers.push({
-            key: `${info.no || '-'}_${name}`,
-            no: info.no || '-',
-            name,
-            avg: info.avg,
-            ops: info.ops,
-            pa: info.pa
-          });
-        });
-      }
-
-      if (mergedPlayers.length === 0) {
-        mergedPlayers = [...FALLBACK_PLAYERS];
-        showBanner('目前使用離線範例名單（因網路離線或試算表未公開）。');
-      } else {
-        clearBanner();
-      }
-
-      // 依背號數字大小排序，方便點名
-      mergedPlayers.sort((a, b) => {
-        const numA = parseInt(a.no, 10);
-        const numB = parseInt(b.no, 10);
-        if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
-        if (!isNaN(numA)) return -1;
-        if (!isNaN(numB)) return 1;
-        return a.name.localeCompare(b.name, 'zh-Hant');
-      });
-
-      STATE.players = mergedPlayers;
-      renderAllUI();
-      setTimeout(() => icon.classList.remove('animate-spin'), 350);
-    }
-
-    function showBanner(msg) {
+    function showStatusBanner(msg) {
       const box = document.getElementById('statusBannerContainer');
+      if (!box) return;
       box.replaceChildren();
       const div = document.createElement('div');
-      div.className = 'bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-2xl text-xs sm:text-sm font-medium';
+      div.className = 'bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-2xl text-xs sm:text-sm flex items-center gap-2 shadow-sm font-medium';
       div.textContent = `💡 ${msg}`;
       box.appendChild(div);
     }
 
-    function clearBanner() {
-      document.getElementById('statusBannerContainer').replaceChildren();
+    function clearStatusBanner() {
+      const box = document.getElementById('statusBannerContainer');
+      if (box) box.replaceChildren();
     }
 
-    // =========================================================================
-    // 2. 本機暫存存取 (LocalStorage)
-    // =========================================================================
-    function saveStateToLocal() {
-      try {
-        const payload = {
-          matchDateLeague: document.getElementById('matchDateLeague').value,
-          matchOpponent: document.getElementById('matchOpponent').value,
-          matchHomeAway: document.getElementById('matchHomeAway').value,
-          attendingKeys: Array.from(STATE.attendingKeys),
-          defense: STATE.defense,
-          battingOrder: STATE.battingOrder,
-          enableEP: STATE.enableEP
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-      } catch (e) { /* 忽略無痕模式限制 */ }
-    }
+    async function syncRosterAndStats(showSpin = false) {
+      const icon = document.getElementById('syncIcon');
+      if (showSpin && icon) icon.classList.add('animate-spin');
 
-    function restoreStateFromLocal() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (parsed.matchDateLeague) document.getElementById('matchDateLeague').value = parsed.matchDateLeague;
-        if (parsed.matchOpponent) document.getElementById('matchOpponent').value = parsed.matchOpponent;
-        if (parsed.matchHomeAway) document.getElementById('matchHomeAway').value = parsed.matchHomeAway;
-        if (Array.isArray(parsed.attendingKeys)) STATE.attendingKeys = new Set(parsed.attendingKeys);
-        if (parsed.defense) STATE.defense = { ...STATE.defense, ...parsed.defense };
-        if (Array.isArray(parsed.battingOrder) && parsed.battingOrder.length === 10) {
-          STATE.battingOrder = parsed.battingOrder;
+        const statsSheet = SEASONS_MAP[STATE.refSeason] || 'all-time stats';
+        const statsTable = await fetchSheetJSONP(statsSheet, 'A1:Z200');
+        const statsMap = new Map();
+
+        const hasStatsLabels = statsTable.cols.some(c => c && c.label && c.label.trim() !== '');
+        const statsStart = hasStatsLabels ? 0 : 1;
+
+        for (let r = statsStart; r < statsTable.rows.length; r++) {
+          const cells = statsTable.rows[r].c || [];
+          const no = (cells[0]?.v !== null && cells[0]?.v !== undefined) ? String(cells[0].v).trim() : '';
+          const name = (cells[1]?.v !== null && cells[1]?.v !== undefined) ? String(cells[1].v).trim() : '';
+          if (!name || name === 'Player' || name === '球員' || name.includes('總計') || no.includes('總計')) continue;
+
+          const pa = Number(cells[3]?.v) || 0;
+          const avg = (cells[20]?.v !== null && cells[20]?.v !== undefined && !isNaN(Number(cells[20].v))) ? Number(cells[20].v) : null;
+          const ops = (cells[23]?.v !== null && cells[23]?.v !== undefined && !isNaN(Number(cells[23].v))) ? Number(cells[23].v) : null;
+
+          statsMap.set(name, { no, name, pa, avg, ops });
         }
-        STATE.enableEP = Boolean(parsed.enableEP);
-      } catch (e) { /* 忽略解析錯誤 */ }
+
+        let mergedPlayers = [];
+        try {
+          const rosterTable = await fetchSheetJSONP('Roster', 'A1:F200');
+          const hasRosterLabels = rosterTable.cols.some(c => c && c.label && c.label.trim() !== '');
+          const rosterStart = hasRosterLabels ? 0 : 1;
+
+          for (let r = rosterStart; r < rosterTable.rows.length; r++) {
+            const cells = rosterTable.rows[r].c || [];
+            const c0 = (cells[0]?.v !== null && cells[0]?.v !== undefined) ? String(cells[0].v).trim() : '';
+            const c1 = (cells[1]?.v !== null && cells[1]?.v !== undefined) ? String(cells[1].v).trim() : '';
+            const c2 = (cells[2]?.v !== null && cells[2]?.v !== undefined) ? String(cells[2].v).trim() : '';
+
+            let name = c1;
+            let no = c2;
+            if (!isNaN(Number(c0)) && c1 && !c2) {
+              no = c0;
+              name = c1;
+            }
+            if (!name || name === '姓名' || name === 'Player') continue;
+
+            const st = statsMap.get(name);
+            const finalNo = no || st?.no || '-';
+            mergedPlayers.push({
+              key: `${finalNo}_${name}`,
+              no: finalNo,
+              name,
+              avg: st?.avg ?? null,
+              ops: st?.ops ?? null,
+              pa: st?.pa ?? 0
+            });
+          }
+        } catch (rosterErr) {
+          // 若無 Roster 分頁，直接使用 statsSheet 名單
+        }
+
+        if (mergedPlayers.length === 0) {
+          mergedPlayers = Array.from(statsMap.values()).map(st => ({
+            key: `${st.no || '-'}_${st.name}`,
+            no: st.no || '-',
+            name: st.name,
+            avg: st.avg,
+            ops: st.ops,
+            pa: st.pa
+          }));
+        }
+
+        if (mergedPlayers.length === 0) {
+          throw new Error('試算表尚無有效球員名單');
+        }
+
+        STATE.players = mergedPlayers;
+        clearStatusBanner();
+      } catch (err) {
+        console.warn('[NCTUOB] 同步名單失敗，使用離線展示名單:', err.message);
+        if (STATE.players.length === 0) {
+          STATE.players = FALLBACK_PLAYERS;
+        }
+        showStatusBanner('目前顯示為離線範例名單（因網路異常或試算表尚未公開檢視）。');
+      } finally {
+        if (showSpin && icon) {
+          setTimeout(() => icon.classList.remove('animate-spin'), 350);
+        }
+        renderAllUI();
+      }
+    }
+
+    function findPlayerByKey(key) {
+      if (!key) return null;
+      return STATE.players.find(p => p.key === key) || null;
+    }
+
+    function formatRate3(val) {
+      if (val === null || val === undefined || isNaN(val)) return '-';
+      return Number(val).toFixed(3).replace(/^0(?=\.)/, '');
     }
 
     // =========================================================================
-    // 3. Step 1：渲染出席勾選網格 (Roster Check Grid)
+    // 3. STEP 1：出席球員勾選網格
     // =========================================================================
     function renderRosterGrid() {
       const grid = document.getElementById('rosterCheckGrid');
+      const badge = document.getElementById('attendingCountBadge');
+      if (!grid) return;
+
       grid.replaceChildren();
+      badge.textContent = `已選 ${STATE.attendingKeys.size} 人`;
 
-      const query = document.getElementById('rosterSearchInput').value.trim().toLowerCase();
-      document.getElementById('attendingCountBadge').textContent = `已選 ${STATE.attendingKeys.size} 人`;
-
+      const query = (document.getElementById('rosterSearchInput')?.value || '').trim().toLowerCase();
       const filtered = STATE.players.filter(p => {
         if (!query) return true;
         return p.no.toLowerCase().includes(query) || p.name.toLowerCase().includes(query);
       });
+
+      if (filtered.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'col-span-full text-xs text-slate-400 py-4 text-center';
+        empty.textContent = '找不到符合搜尋條件的球員';
+        grid.appendChild(empty);
+        return;
+      }
 
       filtered.forEach(player => {
         const isChecked = STATE.attendingKeys.has(player.key);
@@ -524,31 +564,29 @@
         btn.type = 'button';
         btn.onclick = () => togglePlayerAttendance(player.key);
         btn.className = isChecked
-          ? 'flex items-center justify-between px-3 py-2 rounded-xl border-2 border-orange-500 bg-orange-50/90 text-left transition shadow-2xs'
-          : 'flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-slate-100/80 text-left transition';
+          ? 'flex items-center justify-between px-3 py-2 rounded-xl border-2 border-orange-500 bg-orange-50 text-left transition shadow-2xs'
+          : 'flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-slate-100 text-left transition';
 
         const left = document.createElement('div');
         left.className = 'flex items-center gap-2 min-w-0';
 
         const noSpan = document.createElement('span');
-        noSpan.className = isChecked
-          ? 'px-1.5 py-0.5 rounded-md bg-orange-500 text-white font-num font-black text-xs shrink-0'
-          : 'px-1.5 py-0.5 rounded-md bg-slate-200 text-slate-600 font-num font-bold text-xs shrink-0';
-        noSpan.textContent = player.no;
+        noSpan.className = `text-xs font-num font-black px-1.5 py-0.5 rounded-md shrink-0 ${isChecked ? 'bg-orange-500 text-white' : 'bg-slate-200 text-slate-600'}`;
+        noSpan.textContent = `#${player.no}`;
 
         const nameSpan = document.createElement('span');
-        nameSpan.className = isChecked ? 'text-xs sm:text-sm font-black text-slate-900 truncate' : 'text-xs sm:text-sm font-bold text-slate-700 truncate';
+        nameSpan.className = `text-xs sm:text-sm font-bold truncate ${isChecked ? 'text-slate-900' : 'text-slate-600'}`;
         nameSpan.textContent = player.name;
 
         left.appendChild(noSpan);
         left.appendChild(nameSpan);
 
-        const checkIcon = document.createElement('span');
-        checkIcon.className = isChecked ? 'text-orange-600 font-black text-sm shrink-0 ml-1' : 'text-slate-300 text-sm shrink-0 ml-1';
-        checkIcon.textContent = isChecked ? '✓' : '○';
+        const checkSpan = document.createElement('span');
+        checkSpan.className = `text-xs font-black shrink-0 ml-1 ${isChecked ? 'text-orange-600' : 'text-slate-300'}`;
+        checkSpan.textContent = isChecked ? '✓' : '○';
 
         btn.appendChild(left);
-        btn.appendChild(checkIcon);
+        btn.appendChild(checkSpan);
         grid.appendChild(btn);
       });
     }
@@ -556,7 +594,7 @@
     function togglePlayerAttendance(playerKey) {
       if (STATE.attendingKeys.has(playerKey)) {
         STATE.attendingKeys.delete(playerKey);
-        // 若取消出席，同步清掉該員在守備與打序中的指派
+        // 取消出席時，同步從守備位置與先發打序中移除
         Object.keys(STATE.defense).forEach(pos => {
           if (STATE.defense[pos] === playerKey) STATE.defense[pos] = '';
         });
@@ -573,151 +611,151 @@
       renderAllUI();
     }
 
-    function selectAllRoster(isSelectAll) {
-      if (isSelectAll) {
+    function selectAllRoster(selectAll) {
+      if (selectAll) {
         STATE.players.forEach(p => STATE.attendingKeys.add(p.key));
       } else {
         STATE.attendingKeys.clear();
         Object.keys(STATE.defense).forEach(pos => { STATE.defense[pos] = ''; });
-        STATE.battingOrder.forEach(slot => { slot.playerKey = ''; slot.pos = ''; });
+        STATE.battingOrder.forEach(slot => {
+          slot.playerKey = '';
+          slot.pos = '';
+        });
       }
       saveStateToLocal();
       renderAllUI();
     }
 
-    // 取得已勾選出席的球員列表（若尚未勾選任何人，則預設顯示全部名單方便直接測試排陣）
-    function getAvailablePlayersForDropdown() {
-      if (STATE.attendingKeys.size === 0) return STATE.players;
-      return STATE.players.filter(p => STATE.attendingKeys.has(p.key));
-    }
-
-    function findPlayerByKey(key) {
-      return STATE.players.find(p => p.key === key) || null;
-    }
-
-    // =========================================================================
-    // 4. Step 2A：渲染 SVG 棒球場守備位置圖 (Field Overlay)
-    // =========================================================================
-    function renderFieldOverlay() {
-      const container = document.getElementById('fieldOverlayContainer');
-      container.replaceChildren();
-
-      const availablePlayers = getAvailablePlayersForDropdown();
-
-      // 統計 9 個主要守位已指派數量 & 檢查是否重複指派同一人
-      const ninePos = ['P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
-      let filledNine = 0;
-      const assignedCounts = {};
-
-      ninePos.forEach(pos => {
-        const pk = STATE.defense[pos];
-        if (pk) {
-          filledNine++;
-          assignedCounts[pk] = (assignedCounts[pk] || 0) + 1;
-        }
-      });
-      if (STATE.defense['DH']) {
-        const dhPk = STATE.defense['DH'];
-        assignedCounts[dhPk] = (assignedCounts[dhPk] || 0) + 1;
+    // 嚴格只回傳「已勾選出席」且「尚未在其他守位重複指派」的球員清單
+    function getAvailablePlayersForDropdown(currentSelectedKey, excludeOtherDefense = false) {
+      const assignedElsewhere = new Set();
+      if (excludeOtherDefense) {
+        Object.values(STATE.defense).forEach(k => {
+          if (k && k !== currentSelectedKey) {
+            assignedElsewhere.add(k);
+          }
+        });
       }
 
-      document.getElementById('defenseStatusBadge').textContent = `已指派 ${filledNine} / 9 守位`;
+      return STATE.players.filter(p => {
+        if (!STATE.attendingKeys.has(p.key)) return false;
+        if (excludeOtherDefense && assignedElsewhere.has(p.key)) return false;
+        return true;
+      });
+    }
 
-      // 檢查重複守位警告
-      const duplicates = Object.entries(assignedCounts)
-        .filter(([, cnt]) => cnt > 1)
-        .map(([pk]) => findPlayerByKey(pk)?.name || pk);
-
+    // =========================================================================
+    // 4. STEP 2A：SVG 棒球場守備位置圖渲染與雙向連動
+    // =========================================================================
+    function renderFieldOverlay() {
+      const overlay = document.getElementById('fieldOverlayContainer');
+      const statusBadge = document.getElementById('defenseStatusBadge');
       const alertBox = document.getElementById('defenseAlertBox');
+      if (!overlay) return;
+
+      overlay.replaceChildren();
+
+      const ninePos = ['P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
+      const filledNineCount = ninePos.filter(pos => Boolean(STATE.defense[pos])).length;
+      statusBadge.textContent = `已指派 ${filledNineCount} / 9 守位`;
+
+      // 偵測是否有人重複擔任多個守位
+      const posByPlayer = new Map();
+      const duplicates = [];
+      Object.entries(STATE.defense).forEach(([pos, pKey]) => {
+        if (!pKey) return;
+        if (posByPlayer.has(pKey)) {
+          const p = findPlayerByKey(pKey);
+          duplicates.push(`${p ? p.name : pKey} (${posByPlayer.get(pKey)} & ${pos})`);
+        } else {
+          posByPlayer.set(pKey, pos);
+        }
+      });
+
       if (duplicates.length > 0) {
+        alertBox.textContent = `⚠️ 注意：偵測到重複指派守備位置：${duplicates.join('、')}`;
         alertBox.classList.remove('hidden');
-        alertBox.textContent = `⚠️ 注意：${duplicates.join('、')} 目前同時被指派在多個守備位置！`;
       } else {
         alertBox.classList.add('hidden');
       }
 
-      // 收集目前已被指派在各守位的球員 key
-      const assignedPlayerKeys = new Set(
-        Object.values(STATE.defense).filter(Boolean)
-      );
-
       FIELD_POSITIONS.forEach(fp => {
-        const currentKey = STATE.defense[fp.pos] || '';
-        const isDuplicate = currentKey && assignedCounts[currentKey] > 1;
-
+        const selectedKey = STATE.defense[fp.pos] || '';
         const card = document.createElement('div');
         card.style.left = fp.left;
         card.style.top = fp.top;
-        card.className = `absolute -translate-x-1/2 -translate-y-1/2 w-[92px] sm:w-[116px] rounded-xl shadow-md border px-1.5 py-1 transition ${
-          isDuplicate
-            ? 'bg-rose-50 border-rose-400 ring-2 ring-rose-300'
-            : currentKey
-              ? 'bg-white/95 border-orange-400'
-              : 'bg-slate-900/75 border-white/30 backdrop-blur-xs'
-        }`;
+        card.className = 'absolute -translate-x-1/2 -translate-y-1/2 w-24 sm:w-28 bg-white/95 backdrop-blur rounded-xl shadow-md border border-slate-200/90 p-1.5 text-center transition hover:scale-105 z-10';
 
-        const topLabel = document.createElement('div');
-        topLabel.className = `text-[10px] sm:text-[11px] font-black text-center leading-tight mb-0.5 ${
-          isDuplicate ? 'text-rose-600' : currentKey ? 'text-orange-600' : 'text-amber-300'
-        }`;
-        topLabel.textContent = fp.label;
+        const posTitle = document.createElement('div');
+        posTitle.className = `text-[10px] sm:text-[11px] font-black tracking-tight mb-0.5 ${selectedKey ? 'text-orange-600' : 'text-slate-500'}`;
+        posTitle.textContent = fp.label;
 
-        const select = document.createElement('select');
-        select.ariaLabel = fp.label;
-        select.onchange = (e) => handleDefenseChange(fp.pos, e.target.value);
-        select.className = `w-full text-[11px] sm:text-xs font-bold rounded-lg px-1 py-0.5 focus:outline-none cursor-pointer ${
-          currentKey ? 'bg-orange-50/70 text-slate-900' : 'bg-white/15 text-white'
-        }`;
+        const selectEl = document.createElement('select');
+        selectEl.ariaLabel = fp.label;
+        selectEl.className = `w-full text-[11px] sm:text-xs font-bold rounded-lg px-1 py-1 border focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer ${selectedKey ? 'bg-orange-50 border-orange-300 text-slate-900' : 'bg-slate-50 border-slate-200 text-slate-500'}`;
+        selectEl.onchange = (e) => handleDefenseAssign(fp.pos, e.target.value);
 
-        const emptyOpt = document.createElement('option');
-        emptyOpt.value = '';
-        emptyOpt.className = 'text-slate-800 bg-white';
-        emptyOpt.textContent = '-- 待指派 --';
-        select.appendChild(emptyOpt);
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = '';
+        defaultOpt.textContent = '-- 待指派 --';
+        selectEl.appendChild(defaultOpt);
 
-        availablePlayers.forEach(p => {
-          // 若該球員已被指派在其他守位，則不在此下拉清單中顯示
-          if (p.key !== currentKey && assignedPlayerKeys.has(p.key)) return;
-
+        // 過濾掉已指派至其他守位的出席球員
+        const availableList = getAvailablePlayersForDropdown(selectedKey, true);
+        availableList.forEach(p => {
           const opt = document.createElement('option');
           opt.value = p.key;
-          opt.className = 'text-slate-900 bg-white font-bold';
           opt.textContent = `#${p.no} ${p.name}`;
-          if (p.key === currentKey) opt.selected = true;
-          select.appendChild(opt);
+          if (p.key === selectedKey) opt.selected = true;
+          selectEl.appendChild(opt);
         });
 
-        card.appendChild(topLabel);
-        card.appendChild(select);
-        container.appendChild(card);
+        card.appendChild(posTitle);
+        card.appendChild(selectEl);
+        overlay.appendChild(card);
       });
     }
 
-    // 守備位置變更時，自動同步更新打序表中的守位與球員
-    function handleDefenseChange(pos, playerKey) {
-      const prevPlayerKey = STATE.defense[pos];
-      STATE.defense[pos] = playerKey;
+    function handleDefenseAssign(pos, newPlayerKey) {
+      STATE.defense[pos] = newPlayerKey;
 
-      // 若原本這個守位有球員，清除他在打序表上的該守位標記
-      if (prevPlayerKey) {
-        const oldSlot = STATE.battingOrder.find(s => s.playerKey === prevPlayerKey && s.pos === pos);
-        if (oldSlot) oldSlot.pos = '';
+      const maxSlots = STATE.enableEP ? 10 : 9;
+      const hasBothPAndDH = Boolean(STATE.defense['P']) && Boolean(STATE.defense['DH']);
+
+      // 若同時有 P 與 DH，則 P 不進入打序，自動將 P 從打序移除
+      if (hasBothPAndDH) {
+        const pitcherKey = STATE.defense['P'];
+        STATE.battingOrder.forEach(slot => {
+          if (slot.playerKey === pitcherKey || slot.pos === 'P') {
+            slot.playerKey = '';
+            slot.pos = '';
+          }
+        });
       }
 
-      if (playerKey) {
-        // 若該球員已在打序表中，直接更新他的守備位置
-        const existingSlot = STATE.battingOrder.find(s => s.playerKey === playerKey);
-        if (existingSlot) {
-          existingSlot.pos = pos;
-        } else {
-          // 若尚未在打序表中，自動幫他填入第一個空棒次
-          const maxSlots = STATE.enableEP ? 10 : 9;
-          const emptySlot = STATE.battingOrder.slice(0, maxSlots).find(s => !s.playerKey);
-          if (emptySlot) {
-            emptySlot.playerKey = playerKey;
-            emptySlot.pos = pos;
+      if (newPlayerKey) {
+        const shouldEnterBatting = !(pos === 'P' && hasBothPAndDH);
+        if (shouldEnterBatting) {
+          // 檢查該球員是否已在打序中，若在則更新其守位；若不在則填入第一個空棒次
+          const existingSlot = STATE.battingOrder.slice(0, maxSlots).find(s => s.playerKey === newPlayerKey);
+          if (existingSlot) {
+            existingSlot.pos = pos;
+          } else {
+            const emptySlot = STATE.battingOrder.slice(0, maxSlots).find(s => !s.playerKey);
+            if (emptySlot) {
+              emptySlot.playerKey = newPlayerKey;
+              emptySlot.pos = pos;
+            }
           }
         }
+      } else {
+        // 若清空某守位，同步清除打序上對應標記為該守位的棒次
+        STATE.battingOrder.forEach(slot => {
+          if (slot.pos === pos) {
+            slot.playerKey = '';
+            slot.pos = '';
+          }
+        });
       }
 
       saveStateToLocal();
@@ -725,82 +763,71 @@
     }
 
     // =========================================================================
-    // 5. Step 2B：渲染先發打序表 & 板凳席
+    // 5. STEP 2B：先發打序表 (1~9 棒 + 10 棒 EP) 與預備板凳席
     // =========================================================================
     function renderBattingOrder() {
       const container = document.getElementById('battingOrderContainer');
+      const epBtn = document.getElementById('toggleEpBtn');
+      const benchContainer = document.getElementById('benchPlayersContainer');
+      const benchCountText = document.getElementById('benchCountText');
+      if (!container) return;
+
       container.replaceChildren();
 
-      const maxSlots = STATE.enableEP ? 10 : 9;
-      const availablePlayers = getAvailablePlayersForDropdown();
-
-      const epBtn = document.getElementById('toggleEpBtn');
       epBtn.textContent = STATE.enableEP ? '− 關閉第 10 棒 (EP)' : '+ 啟用第 10 棒 (EP)';
-
-      // 統計打序重複球員
-      const orderCounts = {};
-      STATE.battingOrder.slice(0, maxSlots).forEach(s => {
-        if (s.playerKey) orderCounts[s.playerKey] = (orderCounts[s.playerKey] || 0) + 1;
-      });
+      const maxSlots = STATE.enableEP ? 10 : 9;
+      const inOrderKeys = new Set();
 
       for (let i = 0; i < maxSlots; i++) {
         const slot = STATE.battingOrder[i];
-        const player = findPlayerByKey(slot.playerKey);
-        const isDup = slot.playerKey && orderCounts[slot.playerKey] > 1;
+        if (slot.playerKey) inOrderKeys.add(slot.playerKey);
 
-        const row = document.createElement('div');
-        row.className = `flex items-center gap-2 p-2 rounded-xl border transition ${
-          isDup
-            ? 'bg-rose-50 border-rose-300'
-            : player
-              ? 'bg-orange-50/40 border-orange-200/80'
-              : 'bg-slate-50 border-slate-200/80'
-        }`;
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'flex items-center gap-2 p-2 rounded-xl bg-slate-50/80 border border-slate-200/80 hover:border-orange-200 transition';
 
         // 棒次徽章
-        const numBadge = document.createElement('span');
-        numBadge.className = player
-          ? 'w-7 h-7 rounded-lg bg-orange-500 text-white font-num font-black text-sm flex items-center justify-center shrink-0 shadow-2xs'
-          : 'w-7 h-7 rounded-lg bg-slate-200 text-slate-600 font-num font-bold text-sm flex items-center justify-center shrink-0';
-        numBadge.textContent = String(i + 1);
+        const orderBadge = document.createElement('span');
+        orderBadge.className = 'w-7 h-7 rounded-lg bg-orange-500 text-white font-num font-black text-xs flex items-center justify-center shrink-0 shadow-2xs';
+        orderBadge.textContent = String(i + 1);
 
-        // 球員下拉選單
+        // 守備位置選擇器
+        const posSelect = document.createElement('select');
+        posSelect.ariaLabel = `第 ${i + 1} 棒守位`;
+        posSelect.className = 'w-16 text-xs font-black font-num bg-white border border-slate-200 rounded-lg px-1.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500 shrink-0';
+        posSelect.onchange = (e) => handleBattingSlotChange(i, slot.playerKey, e.target.value);
+
+        const emptyPosOpt = document.createElement('option');
+        emptyPosOpt.value = '';
+        emptyPosOpt.textContent = '守位';
+        posSelect.appendChild(emptyPosOpt);
+
+        ALL_POS_OPTIONS.forEach(posOpt => {
+          const opt = document.createElement('option');
+          opt.value = posOpt;
+          opt.textContent = posOpt;
+          if (slot.pos === posOpt) opt.selected = true;
+          posSelect.appendChild(opt);
+        });
+
+        // 球員選擇器（嚴格僅顯示已勾選出席之球員）
         const playerSelect = document.createElement('select');
         playerSelect.ariaLabel = `第 ${i + 1} 棒球員`;
-        playerSelect.onchange = (e) => handleBattingPlayerChange(i, e.target.value);
         playerSelect.className = 'flex-1 min-w-0 text-xs sm:text-sm font-bold bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500';
+        playerSelect.onchange = (e) => handleBattingSlotChange(i, e.target.value, slot.pos);
 
-        const defaultOpt = document.createElement('option');
-        defaultOpt.value = '';
-        defaultOpt.textContent = `-- 選擇第 ${i + 1} 棒 --`;
-        playerSelect.appendChild(defaultOpt);
+        const emptyPlayerOpt = document.createElement('option');
+        emptyPlayerOpt.value = '';
+        emptyPlayerOpt.textContent = '-- 選擇先發打者 --';
+        playerSelect.appendChild(emptyPlayerOpt);
 
-        availablePlayers.forEach(p => {
+        const attendingPlayers = getAvailablePlayersForDropdown(slot.playerKey, false);
+        attendingPlayers.forEach(p => {
           const opt = document.createElement('option');
           opt.value = p.key;
-          const opsTxt = p.ops !== null ? ` (OPS ${p.ops.toFixed(3).replace(/^0(?=\.)/, '')})` : '';
+          const opsTxt = p.ops !== null ? ` (OPS ${formatRate3(p.ops)})` : '';
           opt.textContent = `#${p.no} ${p.name}${opsTxt}`;
           if (p.key === slot.playerKey) opt.selected = true;
           playerSelect.appendChild(opt);
-        });
-
-        // 守備位置下拉選單
-        const posSelect = document.createElement('select');
-        posSelect.ariaLabel = `第 ${i + 1} 棒守備位置`;
-        posSelect.onchange = (e) => handleBattingPosChange(i, e.target.value);
-        posSelect.className = 'w-20 text-xs font-black font-num bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 shrink-0';
-
-        const posEmpty = document.createElement('option');
-        posEmpty.value = '';
-        posEmpty.textContent = '守位';
-        posSelect.appendChild(posEmpty);
-
-        ALL_POS_OPTIONS.forEach(pos => {
-          const opt = document.createElement('option');
-          opt.value = pos;
-          opt.textContent = pos;
-          if (pos === slot.pos) opt.selected = true;
-          posSelect.appendChild(opt);
         });
 
         // 上下微調棒次按鈕
@@ -810,66 +837,81 @@
         const upBtn = document.createElement('button');
         upBtn.type = 'button';
         upBtn.disabled = i === 0;
-        upBtn.onclick = () => swapBattingSlots(i, i - 1);
-        upBtn.className = 'text-[10px] leading-none px-1 py-0.5 rounded bg-slate-200/80 hover:bg-orange-200 text-slate-600 disabled:opacity-30';
+        upBtn.onclick = () => moveBattingSlot(i, -1);
+        upBtn.className = 'px-1.5 py-0.5 text-[10px] leading-none rounded bg-white border border-slate-200 text-slate-500 hover:text-orange-600 disabled:opacity-30';
         upBtn.textContent = '▲';
 
         const downBtn = document.createElement('button');
         downBtn.type = 'button';
         downBtn.disabled = i === maxSlots - 1;
-        downBtn.onclick = () => swapBattingSlots(i, i + 1);
-        downBtn.className = 'text-[10px] leading-none px-1 py-0.5 rounded bg-slate-200/80 hover:bg-orange-200 text-slate-600 disabled:opacity-30';
+        downBtn.onclick = () => moveBattingSlot(i, 1);
+        downBtn.className = 'px-1.5 py-0.5 text-[10px] leading-none rounded bg-white border border-slate-200 text-slate-500 hover:text-orange-600 disabled:opacity-30';
         downBtn.textContent = '▼';
 
         moveGroup.appendChild(upBtn);
         moveGroup.appendChild(downBtn);
 
-        row.appendChild(numBadge);
-        row.appendChild(playerSelect);
-        row.appendChild(posSelect);
-        row.appendChild(moveGroup);
-        container.appendChild(row);
+        rowDiv.appendChild(orderBadge);
+        rowDiv.appendChild(posSelect);
+        rowDiv.appendChild(playerSelect);
+        rowDiv.appendChild(moveGroup);
+        container.appendChild(rowDiv);
       }
 
-      renderBenchPlayers();
-    }
+      // 更新板凳 / 預備席列表（排除已在打序者以及 DH 制下的先發投手 P）
+      benchContainer.replaceChildren();
+      const pitcherKeyInDH = (STATE.defense['P'] && STATE.defense['DH']) ? STATE.defense['P'] : '';
+      const benchPlayers = STATE.players.filter(p =>
+        STATE.attendingKeys.has(p.key) &&
+        !inOrderKeys.has(p.key) &&
+        p.key !== pitcherKeyInDH
+      );
 
-    function handleBattingPlayerChange(slotIdx, newPlayerKey) {
-      STATE.battingOrder[slotIdx].playerKey = newPlayerKey;
-      // 若該球員在球場守備圖已有指派位置，自動帶入守位
-      if (newPlayerKey) {
-        const matchedPos = Object.keys(STATE.defense).find(pos => STATE.defense[pos] === newPlayerKey);
-        if (matchedPos) {
-          STATE.battingOrder[slotIdx].pos = matchedPos;
-        }
+      benchCountText.textContent = `${benchPlayers.length} 人`;
+      if (benchPlayers.length === 0) {
+        const noneSpan = document.createElement('span');
+        noneSpan.className = 'text-xs text-slate-400';
+        noneSpan.textContent = STATE.attendingKeys.size === 0 ? '請先於上方 STEP 1 勾選出席球員' : '所有出席野手皆已排入先發';
+        benchContainer.appendChild(noneSpan);
       } else {
-        STATE.battingOrder[slotIdx].pos = '';
+        benchPlayers.forEach(bp => {
+          const pill = document.createElement('span');
+          pill.className = 'px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold font-num';
+          pill.textContent = `#${bp.no} ${bp.name}`;
+          benchContainer.appendChild(pill);
+        });
       }
-      saveStateToLocal();
-      renderAllUI();
     }
 
-    function handleBattingPosChange(slotIdx, newPos) {
+    function handleBattingSlotChange(slotIdx, newPlayerKey, newPos) {
       const slot = STATE.battingOrder[slotIdx];
-      const oldPos = slot.pos;
+      slot.playerKey = newPlayerKey;
       slot.pos = newPos;
 
-      // 雙向同步球場守備圖
-      if (oldPos && STATE.defense[oldPos] === slot.playerKey) {
-        STATE.defense[oldPos] = '';
+      // 若選了球員但還沒選守位，自動帶入該球員在球場上被指派的守位
+      if (newPlayerKey && !newPos) {
+        const foundPos = Object.keys(STATE.defense).find(pos => STATE.defense[pos] === newPlayerKey);
+        if (foundPos) {
+          slot.pos = foundPos;
+        }
       }
-      if (newPos && newPos !== 'EP' && slot.playerKey) {
-        STATE.defense[newPos] = slot.playerKey;
+
+      // 若同時指定了守位與球員，同步更新到球場守備圖
+      if (slot.playerKey && slot.pos && Object.prototype.hasOwnProperty.call(STATE.defense, slot.pos)) {
+        STATE.defense[slot.pos] = slot.playerKey;
       }
 
       saveStateToLocal();
       renderAllUI();
     }
 
-    function swapBattingSlots(idxA, idxB) {
-      const temp = { ...STATE.battingOrder[idxA] };
-      STATE.battingOrder[idxA] = { ...STATE.battingOrder[idxB] };
-      STATE.battingOrder[idxB] = temp;
+    function moveBattingSlot(index, delta) {
+      const targetIdx = index + delta;
+      const maxSlots = STATE.enableEP ? 10 : 9;
+      if (targetIdx < 0 || targetIdx >= maxSlots) return;
+      const temp = STATE.battingOrder[index];
+      STATE.battingOrder[index] = STATE.battingOrder[targetIdx];
+      STATE.battingOrder[targetIdx] = temp;
       saveStateToLocal();
       renderAllUI();
     }
@@ -883,88 +925,9 @@
       renderAllUI();
     }
 
-    // 渲染尚未排入打序的板凳席球員
-    function renderBenchPlayers() {
-      const benchContainer = document.getElementById('benchPlayersContainer');
-      benchContainer.replaceChildren();
-
-      const maxSlots = STATE.enableEP ? 10 : 9;
-      const startersSet = new Set(
-        STATE.battingOrder.slice(0, maxSlots).map(s => s.playerKey).filter(Boolean)
-      );
-
-      const pool = STATE.attendingKeys.size > 0
-        ? STATE.players.filter(p => STATE.attendingKeys.has(p.key))
-        : [];
-
-      const benchList = pool.filter(p => !startersSet.has(p.key));
-      document.getElementById('benchCountText').textContent = `${benchList.length} 人`;
-
-      if (benchList.length === 0) {
-        const hint = document.createElement('span');
-        hint.className = 'text-xs text-slate-400';
-        hint.textContent = STATE.attendingKeys.size === 0 ? '請先於上方 STEP 1 勾選本場出席球員' : '所有出席球員皆已排入先發打序！';
-        benchContainer.appendChild(hint);
-        return;
-      }
-
-      benchList.forEach(p => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.title = '點擊快速排入下一個空棒次';
-        chip.onclick = () => {
-          const emptySlot = STATE.battingOrder.slice(0, maxSlots).find(s => !s.playerKey);
-          if (emptySlot) {
-            emptySlot.playerKey = p.key;
-            const matchedPos = Object.keys(STATE.defense).find(pos => STATE.defense[pos] === p.key);
-            if (matchedPos) emptySlot.pos = matchedPos;
-            saveStateToLocal();
-            renderAllUI();
-          }
-        };
-        chip.className = 'px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-700 hover:text-orange-700 text-xs font-bold transition font-num';
-        chip.textContent = `#${p.no} ${p.name}`;
-        benchContainer.appendChild(chip);
-      });
-    }
-
     // =========================================================================
-    // 6. 智慧排陣輔助 & 一鍵匯出 LINE 攻守名單
+    // 6. 重排重置 & 一鍵匯出 LINE 攻守名單
     // =========================================================================
-    function autoFillBattingFromDefense() {
-      const maxSlots = STATE.enableEP ? 10 : 9;
-      // 收集目前場上已指派守備的球員（或已勾選出席的球員）
-      const fieldedEntries = [];
-      Object.entries(STATE.defense).forEach(([pos, pk]) => {
-        if (pk) {
-          const p = findPlayerByKey(pk);
-          if (p && !fieldedEntries.some(e => e.player.key === pk)) {
-            fieldedEntries.push({ player: p, pos });
-          }
-        }
-      });
-
-      if (fieldedEntries.length === 0) {
-        // 若守備圖尚未指派，則取已勾選出席的前 9 位球員依 OPS 排序
-        const attending = getAvailablePlayersForDropdown().slice(0, maxSlots);
-        attending.sort((a, b) => (b.ops ?? -1) - (a.ops ?? -1));
-        STATE.battingOrder = Array.from({ length: 10 }, (_, idx) => ({
-          playerKey: attending[idx]?.key || '',
-          pos: ''
-        }));
-      } else {
-        // 依 OPS 由高到低排序放入先發棒次
-        fieldedEntries.sort((a, b) => (b.player.ops ?? -1) - (a.player.ops ?? -1));
-        STATE.battingOrder = Array.from({ length: 10 }, (_, idx) => ({
-          playerKey: fieldedEntries[idx]?.player.key || '',
-          pos: fieldedEntries[idx]?.pos || ''
-        }));
-      }
-
-      saveStateToLocal();
-      renderAllUI();
-    }
-
     function resetLineupBoard() {
       Object.keys(STATE.defense).forEach(pos => { STATE.defense[pos] = ''; });
       STATE.battingOrder = Array.from({ length: 10 }, () => ({ playerKey: '', pos: '' }));
@@ -995,6 +958,16 @@
           lines.push(`${i + 1}棒 ${posLabel.padEnd(5, ' ')} #${p.no} ${p.name}`);
         } else {
           lines.push(`${i + 1}棒 ${posLabel.padEnd(5, ' ')} (未排定)`);
+        }
+      }
+
+      // 若採 DH 制（P 與 DH 同時有人），於名單下方獨立標註先發投手 P
+      if (STATE.defense['P'] && STATE.defense['DH']) {
+        const pitcher = findPlayerByKey(STATE.defense['P']);
+        if (pitcher) {
+          startersSet.add(pitcher.key);
+          lines.push(`──────────────────`);
+          lines.push(`⚾ 先發投手 [P] #${pitcher.no} ${pitcher.name}`);
         }
       }
 
