@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>業餘棒球隊年底尾牙抽獎系統</title>
+    <title>交大棒球OB 尾牙抽獎系統</title>
     <!-- 引入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 引入 canvas-confetti 彩帶特效庫 -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-    <!-- 引入 Google Fonts (Noto Sans TC 與 記分板風格數字字體 Teko/Oswald) -->
+    <!-- 引入 Google Fonts (Noto Sans TC 與 記分板風格數字字體 Teko) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Teko:wght@500;600;700&display=swap" rel="stylesheet">
@@ -124,7 +124,7 @@
                         </div>
                         <div>
                             <h1 class="text-xl sm:text-2xl font-black tracking-wider text-white flex items-center gap-2">
-                                <span>熱血棒球隊</span>
+                                <span>交大棒球OB</span>
                                 <span class="text-trophy-gold">尾牙抽獎</span>
                             </h1>
                             <p class="text-xs text-slate-400 font-medium tracking-widest">YEAR-END PARTY LOTTERY SYSTEM</p>
@@ -250,7 +250,7 @@
                         </div>
                     </div>
 
-                    <!-- 多人一次抽完結果網格 (預設隱藏) -->
+                    <!-- 多人結果網格預留區 (預設隱藏) -->
                     <div id="multi-display" class="hidden w-full">
                         <div class="text-lg sm:text-xl font-black text-trophy-gold mb-4 flex items-center justify-center gap-2">
                             <span>🎉</span> 恭喜以下得獎隊員 <span>🎉</span>
@@ -275,12 +275,6 @@
                 <button id="btn-draw-single" onclick="handleSingleDrawClick()" class="w-full sm:w-auto px-8 sm:px-12 py-4 rounded-2xl bg-gradient-to-r from-baseball-red via-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 active:scale-95 text-white font-black text-xl sm:text-2xl shadow-[0_8px_25px_rgba(220,38,38,0.45)] border-2 border-red-400/50 transition flex items-center justify-center gap-3 cursor-pointer">
                     <span class="text-2xl">⚾</span>
                     <span id="btn-draw-single-text">揮棒開獎！（抽 1 名）</span>
-                </button>
-
-                <!-- 一次抽完剩餘名額按鈕 -->
-                <button id="btn-draw-all" onclick="handleDrawAllRemaining()" class="w-full sm:w-auto px-6 sm:px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-trophy-gold hover:from-amber-400 hover:to-amber-300 active:scale-95 text-scoreboard-dark font-black text-lg sm:text-xl shadow-[0_8px_20px_rgba(245,158,11,0.35)] border-2 border-yellow-200/60 transition flex items-center justify-center gap-2 cursor-pointer">
-                    <span>🔥</span>
-                    <span id="btn-draw-all-text">一次抽完剩餘名額</span>
                 </button>
             </div>
 
@@ -543,7 +537,6 @@
         // 抽獎動畫相關狀態
         let isRolling = false;
         let rollInterval = null;
-        let currentRollIndex = 0;
         let confirmCallback = null;
 
         /* ==============================================================
@@ -853,8 +846,6 @@
             const btn = document.getElementById('btn-draw-single');
             document.getElementById('btn-draw-single-text').textContent = '喊出暫停！（立即停下）';
             btn.classList.add('animate-pulse-glow');
-            document.getElementById('btn-draw-all').disabled = true;
-            document.getElementById('btn-draw-all').classList.add('opacity-50', 'cursor-not-allowed');
 
             rollInterval = setInterval(() => {
                 const randomMember = pool[Math.floor(Math.random() * pool.length)];
@@ -877,8 +868,6 @@
             const btn = document.getElementById('btn-draw-single');
             btn.classList.remove('animate-pulse-glow');
             document.getElementById('btn-draw-single-text').textContent = '揮棒開獎！（抽 1 名）';
-            document.getElementById('btn-draw-all').disabled = false;
-            document.getElementById('btn-draw-all').classList.remove('opacity-50', 'cursor-not-allowed');
 
             const prize = getSelectedPrize();
             const pool = getEligiblePool();
@@ -894,53 +883,6 @@
             playWinSound();
             fireConfetti();
             showToast(`🎉 恭喜 ${winner.number} ${winner.name} 中獎！`, 'success');
-            renderAll();
-        }
-
-        function handleDrawAllRemaining() {
-            if (isRolling) return;
-            const prize = getSelectedPrize();
-            if (!prize) {
-                showToast('請先選擇獎項！', 'warning');
-                return;
-            }
-            const remaining = prize.quantity - getPrizeWinners(prize.id).length;
-            if (remaining <= 0) {
-                showToast('此獎項已全數抽完！', 'warning');
-                return;
-            }
-            let pool = getEligiblePool();
-            if (pool.length === 0) {
-                showToast('抽獎池已無可抽隊員！', 'error');
-                return;
-            }
-
-            const drawCount = appState.allowRepeat ? remaining : Math.min(remaining, pool.length);
-            const picked = [];
-
-            for (let i = 0; i < drawCount; i++) {
-                const currentPool = appState.allowRepeat ? appState.members : appState.members.filter(m => !m.hasWon);
-                if (currentPool.length === 0) break;
-                const w = currentPool[Math.floor(Math.random() * currentPool.length)];
-                recordWinner(prize, w);
-                picked.push(w);
-            }
-
-            // 切換至多人顯示網格
-            document.getElementById('single-display').classList.add('hidden');
-            const multiDisplay = document.getElementById('multi-display');
-            const grid = document.getElementById('multi-winners-grid');
-            grid.innerHTML = picked.map(m => `
-                <div class="bg-scoreboard border-2 border-trophy-gold/80 rounded-xl p-3 text-center shadow-lg">
-                    <div class="font-scoreboard text-2xl font-bold text-baseball-red leading-none mb-1">${m.number || '#--'}</div>
-                    <div class="text-lg font-black text-white truncate">${m.name}</div>
-                </div>
-            `).join('');
-            multiDisplay.classList.remove('hidden');
-
-            playWinSound();
-            fireConfetti();
-            showToast(`🔥 已為「${prize.name}」一次抽出 ${picked.length} 位得獎者！`, 'success');
             renderAll();
         }
 
@@ -1162,7 +1104,7 @@
                 showToast('目前尚無中獎紀錄可複製', 'warning');
                 return;
             }
-            let text = '⚾ 業餘棒球隊年底尾牙 英雄榜 ⚾\n\n';
+            let text = '⚾ 交大棒球OB 尾牙抽獎 英雄榜 ⚾\n\n';
             appState.prizes.forEach(p => {
                 const list = getPrizeWinners(p.id);
                 if (list.length > 0) {
@@ -1205,7 +1147,7 @@
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = `棒球隊尾牙中獎名單_${new Date().toISOString().slice(0, 10)}.csv`;
+            link.download = `交大棒球OB尾牙中獎名單_${new Date().toISOString().slice(0, 10)}.csv`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
