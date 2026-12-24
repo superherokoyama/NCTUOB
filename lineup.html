@@ -230,6 +230,27 @@
           </div>
           <div id="benchPlayersContainer" class="flex flex-wrap gap-1.5 min-h-[30px]"></div>
         </div>
+
+        <!-- 🔥 STEP 2C：預排牛棚投手 (Bullpen) -->
+        <div class="pt-4 border-t border-orange-100 space-y-2.5">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black">STEP 2C</span>
+              <h4 class="text-sm font-black text-slate-900">🔥 預排牛棚投手</h4>
+            </div>
+            <span id="bullpenCountText" class="text-[11px] font-bold text-rose-600 font-num">0 人</span>
+          </div>
+
+          <!-- 已選牛棚名單 -->
+          <div id="bullpenSelectedContainer" class="flex flex-wrap gap-1.5 min-h-[28px]"></div>
+
+          <!-- 新增牛棚投手下拉選單 -->
+          <div class="flex items-center gap-2">
+            <select id="bullpenAddSelect" onchange="addBullpenPitcher(this.value)" aria-label="新增牛棚投手" class="flex-1 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white cursor-pointer">
+              <option value="">+ 從出席名單加入牛棚投手...</option>
+            </select>
+          </div>
+        </div>
       </section>
 
     </div>
@@ -312,6 +333,7 @@
       attendingKeys: new Set(),
       defense: { P: '', C: '', '1B': '', '2B': '', '3B': '', SS: '', LF: '', CF: '', RF: '', DH: '' },
       battingOrder: Array.from({ length: 10 }, () => ({ playerKey: '', pos: '' })),
+      bullpenKeys: [],
       enableEP: false
     };
 
@@ -328,6 +350,7 @@
           attendingKeys: Array.from(STATE.attendingKeys),
           defense: STATE.defense,
           battingOrder: STATE.battingOrder,
+          bullpenKeys: STATE.bullpenKeys,
           enableEP: STATE.enableEP
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -370,6 +393,9 @@
             playerKey: item?.playerKey || '',
             pos: item?.pos || ''
           }));
+        }
+        if (Array.isArray(saved.bullpenKeys)) {
+          STATE.bullpenKeys = saved.bullpenKeys.filter(k => typeof k === 'string');
         }
         if (typeof saved.enableEP === 'boolean') {
           STATE.enableEP = saved.enableEP;
@@ -594,7 +620,7 @@
     function togglePlayerAttendance(playerKey) {
       if (STATE.attendingKeys.has(playerKey)) {
         STATE.attendingKeys.delete(playerKey);
-        // 取消出席時，同步從守備位置與先發打序中移除
+        // 取消出席時，同步從守備位置、先發打序與牛棚名單中移除
         Object.keys(STATE.defense).forEach(pos => {
           if (STATE.defense[pos] === playerKey) STATE.defense[pos] = '';
         });
@@ -604,8 +630,25 @@
             slot.pos = '';
           }
         });
+        STATE.bullpenKeys = STATE.bullpenKeys.filter(k => k !== playerKey);
       } else {
         STATE.attendingKeys.add(playerKey);
+      }
+      saveStateToLocal();
+      renderAllUI();
+    }
+
+    function selectAllRoster(selectAll) {
+      if (selectAll) {
+        STATE.players.forEach(p => STATE.attendingKeys.add(p.key));
+      } else {
+        STATE.attendingKeys.clear();
+        Object.keys(STATE.defense).forEach(pos => { STATE.defense[pos] = ''; });
+        STATE.battingOrder.forEach(slot => {
+          slot.playerKey = '';
+          slot.pos = '';
+        });
+        STATE.bullpenKeys = [];
       }
       saveStateToLocal();
       renderAllUI();
@@ -719,14 +762,16 @@
     function handleDefenseAssign(pos, newPlayerKey) {
       STATE.defense[pos] = newPlayerKey;
 
-      const maxSlots = STATE.enableEP ? 10 : 9;
-      const hasBothPAndDH = Boolean(STATE.defense['P']) && Boolean(STATE.defense['DH']);
+      // 若指派某球員擔任先發投手 P，自動將他從牛棚預備名單移出
+      if (pos === 'P' && newPlayerKey) {
+        STATE.bullpenKeys = STATE.bullpenKeys.filter(k => k !== newPlayerKey);
+      }
 
-      // 若同時有 P 與 DH，則 P 不進入打序，自動將 P 從打序移除
-      if (hasBothPAndDH) {
+      // 若 P 與 DH 同時有人（DH制），自動將先發投手 P 移出先發打序
+      if (STATE.defense['P'] && STATE.defense['DH']) {
         const pitcherKey = STATE.defense['P'];
         STATE.battingOrder.forEach(slot => {
-          if (slot.playerKey === pitcherKey || slot.pos === 'P') {
+          if (slot.playerKey === pitcherKey && slot.pos === 'P') {
             slot.playerKey = '';
             slot.pos = '';
           }
@@ -734,25 +779,22 @@
       }
 
       if (newPlayerKey) {
-        const shouldEnterBatting = !(pos === 'P' && hasBothPAndDH);
-        if (shouldEnterBatting) {
-          // 檢查該球員是否已在打序中，若在則更新其守位；若不在則填入第一個空棒次
-          const existingSlot = STATE.battingOrder.slice(0, maxSlots).find(s => s.playerKey === newPlayerKey);
-          if (existingSlot) {
-            existingSlot.pos = pos;
+        const shouldSkipBatting = (pos === 'P' && Boolean(STATE.defense['DH']));
+        if (!shouldSkipBatting) {
+          const existingIdx = STATE.battingOrder.findIndex(slot => slot.playerKey === newPlayerKey);
+          if (existingIdx !== -1) {
+            STATE.battingOrder[existingIdx].pos = pos;
           } else {
-            const emptySlot = STATE.battingOrder.slice(0, maxSlots).find(s => !s.playerKey);
-            if (emptySlot) {
-              emptySlot.playerKey = newPlayerKey;
-              emptySlot.pos = pos;
+            const maxSlots = STATE.enableEP ? 10 : 9;
+            const emptyIdx = STATE.battingOrder.slice(0, maxSlots).findIndex(slot => !slot.playerKey);
+            if (emptyIdx !== -1) {
+              STATE.battingOrder[emptyIdx] = { playerKey: newPlayerKey, pos };
             }
           }
         }
       } else {
-        // 若清空某守位，同步清除打序上對應標記為該守位的棒次
         STATE.battingOrder.forEach(slot => {
           if (slot.pos === pos) {
-            slot.playerKey = '';
             slot.pos = '';
           }
         });
@@ -763,18 +805,18 @@
     }
 
     // =========================================================================
-    // 5. STEP 2B：先發打序表 (1~9 棒 + 10 棒 EP) 與預備板凳席
+    // 5. STEP 2B：先發打序表 (1~9 棒 + 10 棒 EP) 渲染與連動
     // =========================================================================
     function renderBattingOrder() {
       const container = document.getElementById('battingOrderContainer');
-      const epBtn = document.getElementById('toggleEpBtn');
       const benchContainer = document.getElementById('benchPlayersContainer');
       const benchCountText = document.getElementById('benchCountText');
+      const epBtn = document.getElementById('toggleEpBtn');
       if (!container) return;
 
       container.replaceChildren();
-
       epBtn.textContent = STATE.enableEP ? '− 關閉第 10 棒 (EP)' : '+ 啟用第 10 棒 (EP)';
+
       const maxSlots = STATE.enableEP ? 10 : 9;
       const inOrderKeys = new Set();
 
@@ -858,13 +900,15 @@
         container.appendChild(rowDiv);
       }
 
-      // 更新板凳 / 預備席列表（排除已在打序者以及 DH 制下的先發投手 P）
+      // 更新板凳 / 預備席列表（排除已在打序者、DH 制下的先發投手 P、以及已在牛棚預排者）
       benchContainer.replaceChildren();
       const pitcherKeyInDH = (STATE.defense['P'] && STATE.defense['DH']) ? STATE.defense['P'] : '';
+      const bullpenSet = new Set(STATE.bullpenKeys);
       const benchPlayers = STATE.players.filter(p =>
         STATE.attendingKeys.has(p.key) &&
         !inOrderKeys.has(p.key) &&
-        p.key !== pitcherKeyInDH
+        p.key !== pitcherKeyInDH &&
+        !bullpenSet.has(p.key)
       );
 
       benchCountText.textContent = `${benchPlayers.length} 人`;
@@ -926,11 +970,100 @@
     }
 
     // =========================================================================
+    // 5B. STEP 2C：牛棚投手預排渲染與管理
+    // =========================================================================
+    function renderBullpenSection() {
+      const selectedContainer = document.getElementById('bullpenSelectedContainer');
+      const countText = document.getElementById('bullpenCountText');
+      const addSelect = document.getElementById('bullpenAddSelect');
+      if (!selectedContainer || !addSelect) return;
+
+      // 清理已取消出席或已轉為先發投手 P 的無效項目
+      const starterP = STATE.defense['P'] || '';
+      STATE.bullpenKeys = STATE.bullpenKeys.filter(k => STATE.attendingKeys.has(k) && k !== starterP);
+
+      selectedContainer.replaceChildren();
+      countText.textContent = `${STATE.bullpenKeys.length} 人`;
+
+      if (STATE.bullpenKeys.length === 0) {
+        const emptySpan = document.createElement('span');
+        emptySpan.className = 'text-xs text-slate-400';
+        emptySpan.textContent = STATE.attendingKeys.size === 0 ? '請先於 STEP 1 勾選出席球員' : '尚未預排牛棚後援投手';
+        selectedContainer.appendChild(emptySpan);
+      } else {
+        STATE.bullpenKeys.forEach((pKey, idx) => {
+          const p = findPlayerByKey(pKey);
+          if (!p) return;
+
+          const chip = document.createElement('span');
+          chip.className = 'inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold font-num';
+
+          const orderLabel = document.createElement('span');
+          orderLabel.className = 'text-[10px] font-black text-rose-500';
+          orderLabel.textContent = `RP${idx + 1}`;
+
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = `#${p.no} ${p.name}`;
+
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.title = `移除 ${p.name}`;
+          rmBtn.onclick = () => removeBullpenPitcher(pKey);
+          rmBtn.className = 'w-4 h-4 rounded-full bg-rose-200/70 hover:bg-rose-500 hover:text-white text-rose-700 flex items-center justify-center text-[10px] leading-none transition';
+          rmBtn.textContent = '✕';
+
+          chip.appendChild(orderLabel);
+          chip.appendChild(nameSpan);
+          chip.appendChild(rmBtn);
+          selectedContainer.appendChild(chip);
+        });
+      }
+
+      // 更新「+ 新增牛棚投手」下拉選單
+      addSelect.replaceChildren();
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = '+ 從出席名單加入牛棚投手...';
+      addSelect.appendChild(defaultOpt);
+
+      const bullpenSet = new Set(STATE.bullpenKeys);
+      const candidates = STATE.players.filter(p =>
+        STATE.attendingKeys.has(p.key) &&
+        p.key !== starterP &&
+        !bullpenSet.has(p.key)
+      );
+
+      candidates.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.key;
+        opt.textContent = `#${p.no} ${p.name}`;
+        addSelect.appendChild(opt);
+      });
+    }
+
+    function addBullpenPitcher(playerKey) {
+      if (!playerKey) return;
+      if (!STATE.attendingKeys.has(playerKey) || playerKey === STATE.defense['P']) return;
+      if (!STATE.bullpenKeys.includes(playerKey)) {
+        STATE.bullpenKeys.push(playerKey);
+      }
+      saveStateToLocal();
+      renderAllUI();
+    }
+
+    function removeBullpenPitcher(playerKey) {
+      STATE.bullpenKeys = STATE.bullpenKeys.filter(k => k !== playerKey);
+      saveStateToLocal();
+      renderAllUI();
+    }
+
+    // =========================================================================
     // 6. 重排重置 & 一鍵匯出 LINE 攻守名單
     // =========================================================================
     function resetLineupBoard() {
       Object.keys(STATE.defense).forEach(pos => { STATE.defense[pos] = ''; });
       STATE.battingOrder = Array.from({ length: 10 }, () => ({ playerKey: '', pos: '' }));
+      STATE.bullpenKeys = [];
       saveStateToLocal();
       renderAllUI();
     }
@@ -971,9 +1104,23 @@
         }
       }
 
-      // 列出預備/板凳球員
+      // 若有預排牛棚投手，獨立列出牛棚名單
+      const validBullpen = STATE.bullpenKeys
+        .map(k => findPlayerByKey(k))
+        .filter(Boolean);
+      if (validBullpen.length > 0) {
+        lines.push(`──────────────────`);
+        lines.push(`🔥 牛棚預備：${validBullpen.map((b, idx) => `RP${idx + 1} #${b.no} ${b.name}`).join('、')}`);
+      }
+
+      // 列出預備/板凳球員（排除先發與牛棚預排）
       if (STATE.attendingKeys.size > 0) {
-        const bench = STATE.players.filter(p => STATE.attendingKeys.has(p.key) && !startersSet.has(p.key));
+        const bullpenSet = new Set(STATE.bullpenKeys);
+        const bench = STATE.players.filter(p =>
+          STATE.attendingKeys.has(p.key) &&
+          !startersSet.has(p.key) &&
+          !bullpenSet.has(p.key)
+        );
         if (bench.length > 0) {
           lines.push(`──────────────────`);
           lines.push(`🪑 預備席：${bench.map(b => `#${b.no} ${b.name}`).join('、')}`);
@@ -1026,6 +1173,7 @@
       renderRosterGrid();
       renderFieldOverlay();
       renderBattingOrder();
+      renderBullpenSection();
     }
 
     window.addEventListener('DOMContentLoaded', () => {
